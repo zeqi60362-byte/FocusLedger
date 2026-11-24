@@ -1,4 +1,4 @@
-using System.ComponentModel;
+﻿using System.ComponentModel;
 using System.Globalization;
 using System.Windows.Data;
 using System.Windows.Markup;
@@ -54,6 +54,8 @@ public sealed class Localization : INotifyPropertyChanged
         ["Today_Title"] = ("今天", "Today"),
         ["Today_Pause"] = ("暂停记录", "Pause"),
         ["Today_Resume"] = ("开始记录", "Resume"),
+        ["Today_ManualIdle"] = ("手动记录", "Record manually"),
+        ["Today_ManualActive"] = ("记录中 {0}", "Recording {0}"),
         ["Today_Effective"] = ("有效专注", "Effective focus"),
         ["Today_DistractedAway"] = ("离席/分心", "Away / distracted"),
         ["Today_TotalWork"] = ("今日总计", "Total today"),

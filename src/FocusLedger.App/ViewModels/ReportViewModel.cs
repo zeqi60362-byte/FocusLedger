@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using System.Windows.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -436,7 +436,8 @@ public sealed partial class ReportViewModel : ObservableObject
         }
 
         var segments = new SegmentBuilder(_rules.Current).Build(_store.LoadSamples(start, end));
-        return DailyAggregator.Aggregate(segments, date, TimeZoneInfo.Local);
+        var spans = _store.LoadManualFocus(start, end).Select(x => new ManualSpan(x.Start, x.End)).ToList();
+        return DailyAggregator.Aggregate(ManualFocusOverlay.Apply(segments, spans), date, TimeZoneInfo.Local);
     }
 
     private static string DayLabel(DateOnly day) =>

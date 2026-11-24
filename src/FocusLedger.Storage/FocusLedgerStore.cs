@@ -1,4 +1,4 @@
-using Dapper;
+﻿using Dapper;
 using FocusLedger.Core;
 using Microsoft.Data.Sqlite;
 
@@ -618,6 +618,20 @@ public sealed class FocusLedgerStore : IDisposable
         => (int)_connection.ExecuteScalar<long>(
             "SELECT COUNT(1) FROM holidays WHERE region = @r;", new { r = region });
 
+    public long AddManualFocus(long startUtcMs, long endUtcMs)
+        => _connection.ExecuteScalar<long>(
+            """
+            INSERT INTO manual_focus (start_utc, end_utc) VALUES (@s, @e);
+            SELECT last_insert_rowid();
+            """,
+            new { s = startUtcMs, e = endUtcMs });
+
+    public IReadOnlyList<(long Start, long End)> LoadManualFocus(long fromUtcMs, long toUtcMs)
+        => _connection
+            .Query<(long Start, long End)>(
+                "SELECT start_utc AS Start, end_utc AS End FROM manual_focus WHERE end_utc > @a AND start_utc < @b;",
+                new { a = fromUtcMs, b = toUtcMs })
+            .ToList();
     public int ReplaceHolidays(string region, IEnumerable<(string Date, string Name)> items)
     {
         var list = items.ToList();
@@ -846,6 +860,13 @@ public sealed class FocusLedgerStore : IDisposable
             created_utc     INTEGER NOT NULL
         );
         CREATE INDEX IF NOT EXISTS idx_intents_start ON intents(start_utc);
+
+        CREATE TABLE IF NOT EXISTS manual_focus (
+            id        INTEGER PRIMARY KEY AUTOINCREMENT,
+            start_utc INTEGER NOT NULL,
+            end_utc   INTEGER NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_manual_start ON manual_focus(start_utc);
 
         CREATE TABLE IF NOT EXISTS plans (
             id          INTEGER PRIMARY KEY AUTOINCREMENT,

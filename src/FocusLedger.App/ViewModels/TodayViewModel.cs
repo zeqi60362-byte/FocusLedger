@@ -1,4 +1,4 @@
-using System.Windows.Threading;
+﻿using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using FocusLedger.App.Controls;
@@ -82,6 +82,12 @@ public sealed partial class TodayViewModel : ObservableObject
     [ObservableProperty]
     private string dateLabel = string.Empty;
 
+    [ObservableProperty]
+    private bool isManualFocus;
+
+    [ObservableProperty]
+    private string manualText = "手动记录";
+
     private Segment? _selected;
 
     /// <summary>用户手动点过时间轴上的某一段。没点过就一直跟着「现在」走。</summary>
@@ -121,6 +127,21 @@ public sealed partial class TodayViewModel : ObservableObject
         System.Windows.Application.Current?.TryFindResource(key) as System.Windows.Media.Brush
         ?? System.Windows.Media.Brushes.Gray;
 
+    [RelayCommand]
+    private void ToggleManualFocus()
+    {
+        if (_recording.IsManualFocus)
+        {
+            _recording.StopManualFocus();
+        }
+        else
+        {
+            _recording.StartManualFocus();
+        }
+
+        Refresh();
+    }
+
     public void Refresh()
     {
         IsRecording = _recording.IsRecording;
@@ -133,10 +154,16 @@ public sealed partial class TodayViewModel : ObservableObject
 
         var samples = _recording.SnapshotToday();
         var segments = new SegmentBuilder(_rules.Current).Build(samples);
+        segments = ManualFocusOverlay.Apply(segments, _recording.ManualSpans(DateOnly.FromDateTime(DateTime.Now)));
         Segments = segments;
 
         var today = DateOnly.FromDateTime(DateTime.Now);
         var summary = DailyAggregator.Aggregate(segments, today, TimeZoneInfo.Local);
+
+        IsManualFocus = _recording.IsManualFocus;
+        ManualText = IsManualFocus
+            ? Loc.T("Today_ManualActive", Fmt.Duration((DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - _recording.ManualStartUtcMs) / 1000.0))
+            : Loc.T("Today_ManualIdle");
 
         Headline = Fmt.Duration(summary.EffectiveSeconds);
         DistractedText = Fmt.Duration(summary.OffTaskSeconds + summary.AwaySeconds);

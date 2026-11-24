@@ -42,6 +42,58 @@ public sealed class RecordingService : IAsyncDisposable
 
     public event EventHandler? Changed;
 
+    private long? _manualStartUtcMs;
+
+    public bool IsManualFocus => _manualStartUtcMs is not null;
+
+    public long ManualStartUtcMs => _manualStartUtcMs ?? 0;
+
+    public void StartManualFocus()
+    {
+        _manualStartUtcMs ??= DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    public void StopManualFocus()
+    {
+        if (_manualStartUtcMs is not { } start)
+        {
+            return;
+        }
+
+        long end = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        _manualStartUtcMs = null;
+
+        if (end - start >= 10_000)
+        {
+            _store.AddManualFocus(start, end);
+        }
+
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    public void CancelManualFocus()
+    {
+        _manualStartUtcMs = null;
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    public IReadOnlyList<ManualSpan> ManualSpans(DateOnly date)
+    {
+        var (from, to) = DailyAggregator.DayRangeUtc(date, TimeZoneInfo.Local);
+        var spans = _store.LoadManualFocus(from, to)
+            .Select(x => new ManualSpan(x.Start, x.End))
+            .ToList();
+
+        // 正在进行的这一段也要算进去，否则界面要等停止后才变化
+        if (_manualStartUtcMs is { } start)
+        {
+            spans.Add(new ManualSpan(start, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()));
+        }
+
+        return spans;
+    }
+
     /// <summary>最近若干分钟内出现过的不同窗口，按时间倒序。</summary>
     public IReadOnlyList<Sample> RecentWindows(int minutes = 30, int max = 12)
     {
