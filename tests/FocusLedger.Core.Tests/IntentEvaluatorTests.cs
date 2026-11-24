@@ -1,4 +1,4 @@
-using FocusLedger.Core;
+﻿using FocusLedger.Core;
 
 namespace FocusLedger.Core.Tests;
 
@@ -25,7 +25,7 @@ public sealed class IntentEvaluatorTests
     }
 
     [Fact]
-    public void HalfAwayWindow_IsHalfAdherence()
+    public void AwayWindow_StillCountsAsAdherence()
     {
         var segments = new[]
         {
@@ -35,18 +35,19 @@ public sealed class IntentEvaluatorTests
 
         var outcome = IntentEvaluator.Evaluate(Intent(25), segments);
 
-        Assert.Equal(0.5, outcome.Adherence, 2);
+        // 人离开键盘但窗口还停在正面页面：按新口径不扣分
+        Assert.Equal(1.0, outcome.Adherence, 2);
         Assert.Equal(750, outcome.AwaySeconds, 0);
     }
 
     [Fact]
-    public void SilentFocusCountsAsDiscountedAdherence()
+    public void SilentFocusCountsAsFullAdherence()
     {
         var segments = new[] { Seg(0, 1500, ActivityState.SilentFocus, 0.85) };
 
         var outcome = IntentEvaluator.Evaluate(Intent(25), segments);
 
-        Assert.Equal(0.85, outcome.Adherence, 2);
+        Assert.Equal(1.0, outcome.Adherence, 2);
     }
 
     [Fact]
@@ -83,4 +84,19 @@ public sealed class IntentEvaluatorTests
         Assert.Equal(0, outcome.EffectiveSeconds, 0);
         Assert.Equal(1.0, outcome.UntrackedRatio, 2);
     }
-}
+
+    [Fact]
+    public void OffTaskHalfWindow_IsHalfAdherence()
+    {
+        var intent = Intent(25);
+        Segment[] segments =
+        {
+            Seg(0, 750, ActivityState.ActiveFocus, 1.0),
+            Seg(750, 1500, ActivityState.OffTask, 0)
+        };
+
+        var outcome = IntentEvaluator.Evaluate(intent, segments);
+
+        // 只有切到分心应用才扣分
+        Assert.Equal(0.5, outcome.Adherence, 2);
+    }}

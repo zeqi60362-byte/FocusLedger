@@ -1,4 +1,4 @@
-namespace FocusLedger.Core;
+﻿namespace FocusLedger.Core;
 
 public enum IntentStatus
 {
@@ -29,8 +29,14 @@ public sealed record IntentOutcome(
     double AwaySeconds,
     double TrackedSeconds)
 {
+    /// <summary>
+    /// 遵守率：只看"是不是在正面页面"，不看键鼠动不动。
+    /// 用户点了计时之后，只要窗口停在写作/阅读类应用上（哪怕在纸上手写），就算遵守；
+    /// 只有切到微信、视频站这类分心应用才扣。分母用实际有采集的时长，
+    /// 程序没跑的时间不计入，避免虚高的分母。
+    /// </summary>
     public double Adherence =>
-        WindowSeconds <= 0 ? 0 : Math.Clamp(EffectiveSeconds / WindowSeconds, 0, 1);
+        TrackedSeconds <= 0 ? 0 : Math.Clamp((TrackedSeconds - OffTaskSeconds) / TrackedSeconds, 0, 1);
 
     /// <summary>窗口内没有任何采集数据的占比。太高说明程序没在跑，遵守率不可信。</summary>
     public double UntrackedRatio =>
