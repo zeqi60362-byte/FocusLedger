@@ -22,7 +22,8 @@
                 <TextBlock Text="{Binding DateLabel}" Style="{StaticResource Caption}" Margin="10,2,0,0" VerticalAlignment="Bottom" />
             </StackPanel>
 
-            <Button HorizontalAlignment="Right" VerticalAlignment="Center" Padding="16,7"
+            <StackPanel HorizontalAlignment="Right" VerticalAlignment="Center">
+            <Button HorizontalAlignment="Right" Padding="16,7"
                     Content="{Binding ManualText}"
                     Command="{Binding ToggleManualFocusCommand}">
                 <Button.Style>
@@ -37,6 +38,10 @@
                     </Style>
                 </Button.Style>
             </Button>
+            <TextBlock Text="{loc:T Today_ManualHint}" Style="{StaticResource Caption}" FontSize="10.5"
+                       HorizontalAlignment="Right" Margin="0,5,2,0" MaxWidth="330"
+                       TextWrapping="Wrap" TextAlignment="Right" Opacity="0.85" />
+            </StackPanel>
         </Grid>
 
         <!-- 意图声明 -->

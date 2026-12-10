@@ -46,6 +46,15 @@ public sealed partial class ReportViewModel : ObservableObject
     [ObservableProperty]
     private string statsPeriod = "week";
 
+    /// <summary>统计翻页：0 = 最近一页，1 = 再往前一页，以此类推。</summary>
+    [ObservableProperty]
+    private int statsPage;
+
+    [ObservableProperty]
+    private string statsRangeLabel = string.Empty;
+
+    public bool CanGoNewer => StatsPage > 0;
+
     [ObservableProperty]
     private string statsSummary = string.Empty;
 
@@ -157,9 +166,39 @@ public sealed partial class ReportViewModel : ObservableObject
     }
 
     [RelayCommand]
+    private void StatsOlder()
+    {
+        StatsPage++;
+        OnPropertyChanged(nameof(CanGoNewer));
+        BuildStats();
+    }
+
+    [RelayCommand]
+    private void StatsNewer()
+    {
+        if (StatsPage <= 0)
+        {
+            return;
+        }
+
+        StatsPage--;
+        OnPropertyChanged(nameof(CanGoNewer));
+        BuildStats();
+    }
+
+    [RelayCommand]
+    private void StatsToday()
+    {
+        StatsPage = 0;
+        OnPropertyChanged(nameof(CanGoNewer));
+        BuildStats();
+    }
+
+    [RelayCommand]
     private void SetPeriod(string? period)
     {
         StatsPeriod = period ?? "week";
+        StatsPage = 0;
         BuildStats();
     }
 
@@ -344,7 +383,7 @@ public sealed partial class ReportViewModel : ObservableObject
                 // 倒序：最近的月份在最上面
                 for (int i = 0; i < 6; i++)
                 {
-                    var anchor = today.AddMonths(-i);
+                    var anchor = today.AddMonths(-(i + StatsPage * 6));
                     var from = new DateOnly(anchor.Year, anchor.Month, 1);
                     buckets.Add((MonthLabel(anchor), from, from.AddMonths(1).AddDays(-1)));
                 }
@@ -354,7 +393,7 @@ public sealed partial class ReportViewModel : ObservableObject
             case "year":
                 for (int i = 0; i < 5; i++)
                 {
-                    var anchor = today.AddYears(-i);
+                    var anchor = today.AddYears(-(i + StatsPage * 5));
                     var from = new DateOnly(anchor.Year, 1, 1);
                     buckets.Add((YearLabel(anchor), from, from.AddYears(1).AddDays(-1)));
                 }
@@ -364,7 +403,7 @@ public sealed partial class ReportViewModel : ObservableObject
             default:
                 for (int i = 0; i < 7; i++)
                 {
-                    var day = today.AddDays(-i);
+                    var day = today.AddDays(-(i + StatsPage * 7));
                     buckets.Add((DayLabel(day), day, day));
                 }
 
@@ -402,6 +441,9 @@ public sealed partial class ReportViewModel : ObservableObject
         }
 
         StatsSummary = Loc.T("Report_StatsTotal", PeriodName(), Fmt.Duration(total));
+        StatsRangeLabel = buckets.Count == 0
+            ? string.Empty
+            : $"{buckets[^1].Label} – {buckets[0].Label}";
     }
 
     private DailySummary SumRange(DateOnly from, DateOnly to)

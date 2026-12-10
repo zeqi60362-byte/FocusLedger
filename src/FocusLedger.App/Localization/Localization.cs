@@ -54,6 +54,8 @@ public sealed class Localization : INotifyPropertyChanged
         ["Today_Title"] = ("今天", "Today"),
         ["Today_Pause"] = ("暂停记录", "Pause"),
         ["Today_Resume"] = ("开始记录", "Resume"),
+        ["ManualFocus_Badge"] = ("正在专注", "Focusing"),
+        ["Today_ManualHint"] = ("手写笔记、看纸质书时键鼠不动，自动判定会算成离席。点这个按钮手动声明，这段就记成专注。", "For handwriting or reading on paper: declare the time manually and it counts as focus."),
         ["Today_ManualIdle"] = ("手动记录", "Record manually"),
         ["Today_ManualActive"] = ("记录中 {0}", "Recording {0}"),
         ["Today_Effective"] = ("有效专注", "Effective focus"),

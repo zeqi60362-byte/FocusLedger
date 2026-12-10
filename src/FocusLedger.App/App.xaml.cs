@@ -1,4 +1,4 @@
-using System.Windows;
+﻿using System.Windows;
 using FocusLedger.App.Localization;
 using FocusLedger.App.Services;
 using FocusLedger.Core;
@@ -154,6 +154,9 @@ public partial class App : System.Windows.Application
 
         _window = new MainWindow { DataContext = _main };
         _window.Closing += OnWindowClosing;
+        _window.Activated += (_, _) => UpdateManualBadge();
+        _window.Deactivated += (_, _) => UpdateManualBadge();
+        _window.StateChanged += (_, _) => UpdateManualBadge();
 
         CreateTray();
 
@@ -240,6 +243,48 @@ public partial class App : System.Windows.Application
         UpdateTrayState();
     }
 
+    private Views.ManualFocusBadge? _badge;
+
+    /// <summary>手动记录期间，主窗口不在前台时在屏幕顶部显示悬浮提示。</summary>
+    private void UpdateManualBadge()
+    {
+        if (_exiting || _recording is null)
+        {
+            return;
+        }
+
+        bool active = _recording.IsManualFocus;
+        bool appInFront = _window is { IsVisible: true }
+            && _window.WindowState != WindowState.Minimized
+            && _window.IsActive;
+
+        bool show = active && !appInFront;
+
+        if (!show)
+        {
+            if (_badge is { IsVisible: true })
+            {
+                _badge.Hide();
+            }
+
+            return;
+        }
+
+        if (_badge is null)
+        {
+            _badge = new Views.ManualFocusBadge();
+            _badge.Show();
+            _badge.CenterOnTop();
+            return;
+        }
+
+        if (!_badge.IsVisible)
+        {
+            _badge.Show();
+            _badge.CenterOnTop();
+        }
+    }
+
     private void UpdateTrayState()
     {
         // 退出流程里不再碰托盘：NotifyIcon.Dispose() 内部会把 Icon 置空并再触发一次
@@ -275,6 +320,15 @@ public partial class App : System.Windows.Application
         {
             WriteCrash("UpdateTrayState", ex);
             return;
+        }
+
+        try
+        {
+            UpdateManualBadge();
+        }
+        catch (Exception ex)
+        {
+            WriteCrash("UpdateManualBadge", ex);
         }
 
         bool isRecording = _recording.IsRecording;
