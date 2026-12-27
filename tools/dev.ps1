@@ -1,93 +1,82 @@
 ﻿<#
 .SYNOPSIS
-    FocusLedger 统一开发入口
-
+    专注实录 · FocusTrace 开发入口。默认只构建。
 .DESCRIPTION
-    本机存在两个 dotnet 根目录：
-      - C:\Program Files\dotnet      （只有运行时，无 SDK，且在 PATH 中抢先）
-      - %USERPROFILE%\.dotnet        （用户级安装的 SDK 8.0.x）
-    因此所有构建命令必须走本脚本，不能直接敲 dotnet。
-
-.PARAMETER Action
-    build | test | run | probe | clean | publish
-
+    run 启动 Debug 副本。probe 在终端显示实时窗口标题等信号。
+    shots 用内存演示库离线渲染，不截取真实桌面。
+    publish 生成独立的 Windows x64 目录，不覆盖已发布的副本。
+    clean 使用 SDK 的清理目标，保留各开发副本的本地数据目录。
 .EXAMPLE
-    powershell -ExecutionPolicy Bypass -File .\tools\dev.ps1 build
+    .\tools\dev.ps1 test
 #>
 [CmdletBinding()]
 param(
-    [ValidateSet('build', 'test', 'run', 'probe', 'clean', 'publish', 'info')]
+    [ValidateSet('build','test','run','probe','shots','clean','publish','info')]
     [string]$Action = 'build'
 )
 
 $ErrorActionPreference = 'Stop'
-Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
-
 $repo = Split-Path -Parent $PSScriptRoot
-if (Test-Path (Join-Path $PSScriptRoot 'Probe')) { $repo = Split-Path -Parent $PSScriptRoot }
-
-# 优先使用用户级 SDK，其次才回退到 PATH 上的 dotnet
-$candidates = @(
-    (Join-Path $env:USERPROFILE '.dotnet\dotnet.exe'),
-    'C:\Program Files\dotnet\dotnet.exe'
-)
-
-$dotnet = $null
-foreach ($c in $candidates) {
-    if (Test-Path $c) {
-        $sdks = & $c --list-sdks 2>$null
-        if (-not [string]::IsNullOrWhiteSpace($sdks)) { $dotnet = $c; break }
-    }
-}
-
-if (-not $dotnet) {
-    Write-Host '找不到可用的 .NET SDK。' -ForegroundColor Red
-    Write-Host '请运行：' -ForegroundColor Yellow
-    Write-Host '  Invoke-WebRequest https://dot.net/v1/dotnet-install.ps1 -OutFile $env:TEMP\dotnet-install.ps1'
-    Write-Host '  & $env:TEMP\dotnet-install.ps1 -Channel 8.0 -NoPath'
-    exit 1
-}
-
-Write-Host "dotnet: $dotnet" -ForegroundColor DarkGray
-Write-Host "sdk   : $((& $dotnet --version))" -ForegroundColor DarkGray
-
+$solution = Join-Path $repo 'FocusLedger.sln'
+$app = Join-Path $repo 'src\FocusLedger.App\FocusLedger.App.csproj'
+$preview = Join-Path $repo 'tests\FocusTrace.Preview\FocusTrace.Preview.csproj'
 $probe = Join-Path $PSScriptRoot 'Probe\Probe.csproj'
-$sln = Join-Path $repo 'FocusLedger.sln'
+if (-not (Test-Path -LiteralPath $solution -PathType Leaf)) { throw '请从专注实录源码的 tools 目录运行脚本。' }
 
-switch ($Action) {
-    'info' {
-        & $dotnet --info
-    }
-    'probe' {
-        Write-Host '构建并运行 M0.2 信号探针...' -ForegroundColor Cyan
-        & $dotnet run --project $probe -c Release -- 20 2000
-    }
-    'build' {
-        if (Test-Path $sln) { & $dotnet build $sln -c Debug }
-        else { Write-Host 'FocusLedger.sln 尚未创建（M1 阶段）。当前只有探针工程。' -ForegroundColor Yellow; & $dotnet build $probe -c Debug }
-    }
-    'test' {
-        if (Test-Path $sln) { & $dotnet test $sln -c Debug --nologo }
-        else { Write-Host '还没有测试工程（M1 阶段）。' -ForegroundColor Yellow }
-    }
-    'run' {
-        $app = Join-Path $repo 'src\FocusLedger.App\FocusLedger.App.csproj'
-        if (Test-Path $app) { & $dotnet run --project $app -c Debug }
-        else { Write-Host '桌面应用尚未创建（M2 阶段）。' -ForegroundColor Yellow }
-    }
-    'publish' {
-        $app = Join-Path $repo 'src\FocusLedger.App\FocusLedger.App.csproj'
-        if (-not (Test-Path $app)) { Write-Host '桌面应用尚未创建（M2 阶段）。' -ForegroundColor Yellow; exit 1 }
-        & $dotnet publish $app -c Release -r win-x64 --self-contained true `
-            -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
-            -p:EnableCompressionInSingleFile=true -o (Join-Path $repo 'dist')
-    }
-    'clean' {
-        Get-ChildItem -Recurse $repo -Directory -Include bin, obj |
-            Where-Object { $_.FullName -notmatch '\\\.git\\' } |
-            Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
-        Write-Host '已清理 bin / obj' -ForegroundColor Green
+$candidates = @(
+    (Join-Path $env:USERPROFILE '.dotnet\dotnet.exe')
+    (Join-Path $env:ProgramFiles 'dotnet\dotnet.exe')
+    (Get-Command dotnet.exe -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source -First 1)
+)
+$dotnet = $null
+foreach ($path in $candidates) {
+    if ($path -and (Test-Path -LiteralPath $path -PathType Leaf)) {
+        $sdks = & $path --list-sdks
+        if ($sdks -match '^(?:[89]|[1-9]\d+)\.') { $dotnet = $path; break }
     }
 }
+if (-not $dotnet) { throw '请先安装 .NET 8 SDK。' }
 
-exit $LASTEXITCODE
+# 子进程只继承本次命令所需的 SDK 配置，完成后恢复当前终端环境。
+$oldRoot = $env:DOTNET_ROOT
+$oldTelemetry = $env:DOTNET_CLI_TELEMETRY_OPTOUT
+$exitCode = 0
+Push-Location -LiteralPath $repo
+try {
+    $env:DOTNET_ROOT = Split-Path -Parent $dotnet
+    $env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'
+    switch ($Action) {
+        'info'  { & $dotnet --info }
+        'build' { & $dotnet build $solution -c Debug }
+        'test'  { & $dotnet test $solution -c Debug --nologo }
+        'run'   { & $dotnet run --project $app -c Debug }
+        'probe' { & $dotnet run --project $probe -c Release -- 20 2000 }
+        'shots' {
+            $output = Join-Path $repo ('artifacts\preview\' + (Get-Date -Format 'yyyyMMdd-HHmmss-fff'))
+            & $dotnet run --project $preview -c Release -- $output
+            if ($LASTEXITCODE -eq 0) { Write-Host "演示图保存在 $output" }
+        }
+        'publish' {
+            $output = Join-Path $repo 'dist\FocusTrace-win-x64'
+            if (Test-Path -LiteralPath $output) {
+                $output += '-' + (Get-Date -Format 'yyyyMMdd-HHmmss-fff')
+            }
+            if (Test-Path -LiteralPath $output) { throw '发布目录已存在，请稍后重试。' }
+            & $dotnet publish $app -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -o $output
+            if ($LASTEXITCODE -eq 0) { Write-Host "请保留完整目录。启动程序为 $output\FocusTrace.exe" }
+        }
+        'clean' {
+            foreach ($configuration in 'Debug','Release') {
+                & $dotnet clean $solution -c $configuration --nologo
+                if ($LASTEXITCODE -ne 0) { break }
+            }
+        }
+    }
+    $exitCode = $LASTEXITCODE
+}
+finally {
+    $env:DOTNET_ROOT = $oldRoot
+    $env:DOTNET_CLI_TELEMETRY_OPTOUT = $oldTelemetry
+    Pop-Location
+}
+exit $exitCode

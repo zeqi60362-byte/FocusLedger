@@ -1,4 +1,4 @@
-﻿using System.Windows;
+using System.Windows;
 using FocusLedger.App.Localization;
 using FocusLedger.App.Services;
 using FocusLedger.Core;
@@ -10,8 +10,8 @@ namespace FocusLedger.App;
 
 public partial class App : System.Windows.Application
 {
-    private const string InstanceMutexName = "FocusLedger.SingleInstance";
-    private const string ShowSignalName = "FocusLedger.ShowWindow";
+    private const string InstanceMutexName = "FocusTrace.SingleInstance";
+    private const string ShowSignalName = "FocusTrace.ShowWindow";
 
     private Mutex? _mutex;
     private EventWaitHandle? _showSignal;
@@ -29,9 +29,7 @@ public partial class App : System.Windows.Application
     {
         try
         {
-            string directory = System.IO.Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "FocusLedger");
+            string directory = AppSettings.Directory;
             System.IO.Directory.CreateDirectory(directory);
 
             string path = System.IO.Path.Combine(directory, "crash.log");
@@ -75,8 +73,8 @@ public partial class App : System.Windows.Application
             // 启动期崩了要留下证据，而不是让进程无声消失
             WriteCrash("OnStartup", ex);
             System.Windows.MessageBox.Show(
-                "FocusLedger 启动失败，详细信息已写入：\n" + CrashLogPath,
-                "FocusLedger",
+                "专注实录启动失败，详细信息已写入：\n" + CrashLogPath,
+                Loc.T("App_Name"),
                 System.Windows.MessageBoxButton.OK,
                 System.Windows.MessageBoxImage.Error);
             Shutdown(1);
@@ -84,8 +82,7 @@ public partial class App : System.Windows.Application
     }
 
     private static string CrashLogPath => System.IO.Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "FocusLedger", "crash.log");
+        AppSettings.Directory, "crash.log");
 
     private async Task StartupCore(StartupEventArgs e)
     {
@@ -122,13 +119,18 @@ public partial class App : System.Windows.Application
                 : AppLanguage.Chinese);
 
         ThemeService.Apply(ThemeService.Parse(_settings.Theme), null);
-        FocusAudio.Folder = _settings.MusicFolder;
+        FocusAudio.Initialize(_settings);
 
         // --db 让程序跑在指定的数据库上：拍界面截图、演示、或多套数据并存时用，
         // 不会碰到 %LOCALAPPDATA% 下那份真实账本。
         string? customDb = ArgValue(e.Args, "--db");
         _store = new FocusLedgerStore(customDb ?? FocusLedgerStore.DefaultDatabasePath);
         _store.Initialize();
+        if (customDb == null && _settings.RetentionEnabled && _settings.RetentionDays is > 0 and <= 36500)
+        {
+            long cutoff = DateTimeOffset.UtcNow.AddDays(-_settings.RetentionDays).ToUnixTimeMilliseconds();
+            await Task.Run(() => { while (_store.PruneSamples(cutoff) == 50_000) { } });
+        }
 
         _rules = new RuleService(_store, _settings.Profile);
         _recording = new RecordingService(_store, _settings, _rules);
@@ -136,13 +138,14 @@ public partial class App : System.Windows.Application
 
         var intent = new IntentViewModel(_store, _rules);
         var today = new TodayViewModel(_recording, _rules, intent);
-        var report = new ReportViewModel(_store, _rules);
+        var report = new ReportViewModel(_store, _rules, _recording);
         var rulesView = new RulesViewModel(_rules, _recording);
         var calendar = new CalendarViewModel(_store, _settings.HolidayRegion);
         var settingsView = new SettingsViewModel(_settings, _store, _recording, _rules);
         _main = new MainViewModel(today, report, rulesView, calendar, settingsView, _recording);
 
-        settingsView.LanguageChanged += (_, _) => _main?.RebuildForLanguage();
+        settingsView.RulesRequested += (_, _) => _main?.ShowRules();
+        settingsView.LanguageChanged += (_, _) => { _main?.RebuildForLanguage(); UpdateTrayState(); };
 
         // 节假日被导入或换了地区：计划页要重新读一遍，否则还标着旧数据
         settingsView.HolidaysChanged += (_, _) => calendar.ReloadHolidays(settingsView.HolidayRegion);
@@ -150,10 +153,11 @@ public partial class App : System.Windows.Application
         // 规则一变，所有页面重算。用 BeginInvoke 避免在绑定更新中途重建列表。
         _rules.Changed += (_, _) => Dispatcher.BeginInvoke(
             System.Windows.Threading.DispatcherPriority.Background,
-            new Action(() => _main?.RefreshAll()));
+            new Action(() => _main?.OnRulesChanged()));
 
         _window = new MainWindow { DataContext = _main };
         _window.Closing += OnWindowClosing;
+        _main.QuitRequested += (_, _) => ExitApplication();
         _window.Activated += (_, _) => UpdateManualBadge();
         _window.Deactivated += (_, _) => UpdateManualBadge();
         _window.StateChanged += (_, _) => UpdateManualBadge();
@@ -184,7 +188,7 @@ public partial class App : System.Windows.Application
         })
         {
             IsBackground = true,
-            Name = "FocusLedger.ShowSignal"
+            Name = "FocusTrace.ShowSignal"
         };
 
         thread.Start();
@@ -198,6 +202,7 @@ public partial class App : System.Windows.Application
         }
 
         e.Cancel = true;
+        FocusAudio.StopPreview();
         _window?.Hide();
     }
 
@@ -207,22 +212,22 @@ public partial class App : System.Windows.Application
         {
             Icon = TrayIcon.Build(_recording?.IsRecording ?? false, _recording?.CurrentState),
             Visible = true,
-            Text = "FocusLedger"
+            Text = Loc.T("App_Name")
         };
 
         _tray.DoubleClick += (_, _) => ShowWindow();
 
-        var open = new WinForms.ToolStripMenuItem("打开面板", null, (_, _) => ShowWindow());
+        var open = new WinForms.ToolStripMenuItem(Loc.T("Tray_Open"), null, (_, _) => ShowWindow());
 
         _pauseItem = new WinForms.ToolStripMenuItem(
             _recording?.IsRecording == true ? "暂停记录" : "继续记录",
             null,
             async (_, _) => await ToggleRecordingAsync());
 
-        var exclude = new WinForms.ToolStripMenuItem("排除当前应用", null, (_, _) => ExcludeCurrentApp());
+        var exclude = new WinForms.ToolStripMenuItem(Loc.T("Tray_Exclude"), null, (_, _) => ExcludeCurrentApp());
         exclude.Enabled = _recording?.Current is not null;
 
-        var quit = new WinForms.ToolStripMenuItem("退出", null, (_, _) => ExitApplication());
+        var quit = new WinForms.ToolStripMenuItem(Loc.T("Tray_Quit"), null, (_, _) => ExitApplication());
 
         var menu = new WinForms.ContextMenuStrip();
         menu.Items.Add(open);
@@ -233,7 +238,13 @@ public partial class App : System.Windows.Application
         menu.Items.Add(quit);
 
         _tray.ContextMenuStrip = menu;
-        _tray.ContextMenuStrip.Opening += (_, _) => exclude.Enabled = _recording?.Current is not null;
+        _tray.ContextMenuStrip.Opening += (_, _) =>
+        {
+            open.Text = Loc.T("Tray_Open");
+            exclude.Text = Loc.T("Tray_Exclude");
+            quit.Text = Loc.T("Tray_Quit");
+            exclude.Enabled = _recording?.Current is not null;
+        };
 
         if (_recording is not null)
         {
@@ -313,7 +324,7 @@ public partial class App : System.Windows.Application
             var state = _recording.CurrentState;
             string suffix = recording ? StateName(state) : Loc.T("Status_Paused").TrimStart('○', ' ');
 
-            _tray.Text = recording ? $"FocusLedger · {suffix}" : "FocusLedger · paused";
+            _tray.Text = recording ? $"{Loc.T("App_Name")} · {suffix}" : $"{Loc.T("App_Name")} · {suffix}";
             _tray.Icon = TrayIcon.Build(recording, state);
         }
         catch (Exception ex)
@@ -336,8 +347,7 @@ public partial class App : System.Windows.Application
         try
         {
             string log = System.IO.Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "FocusLedger", "state-debug.log");
+                AppSettings.Directory, "state-debug.log");
             System.IO.File.AppendAllText(log,
                 $"{DateTime.Now:HH:mm:ss}   -> tray icon set: rec={isRecording} state={_recording.CurrentState?.ToString() ?? "null"}{Environment.NewLine}");
         }
@@ -401,7 +411,7 @@ public partial class App : System.Windows.Application
             _settings.Save();
         }
 
-        _tray?.ShowBalloonTip(2000, "FocusLedger", $"已排除 {app}，之后的记录不再包含它。", WinForms.ToolTipIcon.Info);
+        _tray?.ShowBalloonTip(2000, Loc.T("App_Name"), Loc.T("Tray_Excluded", app), WinForms.ToolTipIcon.Info);
     }
 
     private void ShowWindow()
@@ -424,7 +434,10 @@ public partial class App : System.Windows.Application
 
     private void ExitApplication()
     {
+        if (_exiting) return;
         _exiting = true;
+        FocusAudio.Stop();
+        _recording?.StopManualFocus();
 
         _settings?.Save();
 

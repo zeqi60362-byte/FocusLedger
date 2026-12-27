@@ -132,7 +132,7 @@ powershell -ExecutionPolicy Bypass -File .\tools\dev.ps1 probe
 
 ```
 C:\Program Files\dotnet      → 只有运行时 8.0.8，无 SDK，且在 PATH 中抢先
-C:\Users\L\.dotnet           → 用户级安装的 SDK 8.0.427
+%USERPROFILE%\.dotnet           → 用户级安装的 SDK 8.0.427
 ```
 
 `dotnet` 命令默认命中前者，因此 `dotnet build` 会失败。

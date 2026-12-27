@@ -1,4 +1,4 @@
-﻿using FocusLedger.Collector.Windows;
+using FocusLedger.Collector.Windows;
 using FocusLedger.Core;
 using FocusLedger.Storage;
 
@@ -10,9 +10,9 @@ namespace FocusLedger.App.Services;
 /// </summary>
 public sealed class RecordingService : IAsyncDisposable
 {
-    private const int FlushBatch = 12; // 12 × 5s = 60s
+    private const int FlushBatch = 1; // Save promptly so a short focus session can be reviewed immediately.
 
-    private const string SelfAppName = "FocusLedger.exe";
+    private const string SelfAppName = "FocusTrace.exe";
 
     private readonly FocusLedgerStore _store;
     private readonly AppSettings _settings;
@@ -21,6 +21,8 @@ public sealed class RecordingService : IAsyncDisposable
     private readonly List<Sample> _pending = new();
     private readonly Queue<Sample> _recent = new();
     private readonly object _gate = new();
+    private readonly SemaphoreSlim _transition = new(1, 1);
+    private DateOnly _day = DateOnly.FromDateTime(DateTime.Now);
 
     private CancellationTokenSource? _cts;
     private Task? _loop;
@@ -137,7 +139,7 @@ public sealed class RecordingService : IAsyncDisposable
         }
 
         _cts = new CancellationTokenSource();
-        _collector = new CollectorService(_rules.Current);
+        _collector = new CollectorService(_rules);
         await _collector.StartAsync().ConfigureAwait(false);
 
         IsRecording = true;
@@ -180,7 +182,18 @@ public sealed class RecordingService : IAsyncDisposable
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
-    public Task ToggleAsync() => IsRecording ? PauseAsync() : StartAsync();
+    public async Task ToggleAsync()
+    {
+        if (!await _transition.WaitAsync(0)) return;
+        try
+        {
+            if (IsRecording) await PauseAsync();
+            else await StartAsync();
+            _settings.StartPaused = !IsRecording;
+            _settings.Save();
+        }
+        finally { _transition.Release(); }
+    }
 
     public IReadOnlyList<Sample> SnapshotToday()
     {
@@ -201,20 +214,20 @@ public sealed class RecordingService : IAsyncDisposable
         {
             await foreach (var sample in _collector.CollectAsync(null, token).ConfigureAwait(false))
             {
-                // "当前窗口"指的是你打开面板之前用的那个窗口，所以记录所有非自身的样本
-                if (!string.Equals(sample.App, SelfAppName, StringComparison.OrdinalIgnoreCase))
-                {
-                    Current = sample;
-                }
-
-                if (_settings.IsExcluded(sample.App))
-                {
+                if (_settings.IsExcluded(sample.App) || string.Equals(sample.App, SelfAppName, StringComparison.OrdinalIgnoreCase))
                     continue;
-                }
+                Current = sample;
 
                 bool flush;
                 lock (_gate)
                 {
+                    var localDay = DateOnly.FromDateTime(DateTimeOffset.FromUnixTimeMilliseconds(sample.TsUtcMs).LocalDateTime);
+                    if (localDay != _day)
+                    {
+                        _today.Clear();
+                        _recent.Clear();
+                        _day = localDay;
+                    }
                     _today.Add(sample);
                     _pending.Add(sample);
 
@@ -281,8 +294,7 @@ public sealed class RecordingService : IAsyncDisposable
             try
             {
                 string log = System.IO.Path.Combine(
-                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                    "FocusLedger", "state-debug.log");
+                    AppSettings.Directory, "state-debug.log");
                 System.IO.File.AppendAllText(log,
                     $"{DateTime.Now:HH:mm:ss} n={recent.Length} span={spanMs / 1000}s state={CurrentState}{Environment.NewLine}");
             }
@@ -332,6 +344,9 @@ public sealed class RecordingService : IAsyncDisposable
         lock (_gate)
         {
             _today.Clear();
+            _day = DateOnly.FromDateTime(DateTime.Now);
+            _recent.Clear();
+            Current = null;
             _today.AddRange(samples);
         }
 

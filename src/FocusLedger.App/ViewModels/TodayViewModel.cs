@@ -1,4 +1,4 @@
-﻿using System.Windows.Threading;
+using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using FocusLedger.App.Controls;
@@ -88,10 +88,14 @@ public sealed partial class TodayViewModel : ObservableObject
     [ObservableProperty]
     private string manualText = "手动记录";
 
+    [ObservableProperty] private IReadOnlyList<BarSlice> slices = [];
+    public bool Showing { get; set; } = true;
     private Segment? _selected;
 
     /// <summary>用户手动点过时间轴上的某一段。没点过就一直跟着「现在」走。</summary>
-    private bool _manualSelection;
+    [ObservableProperty] private bool manualSelection;
+    [ObservableProperty] private string reason = "";
+    [RelayCommand] private void Latest() { ManualSelection = false; Refresh(); }
 
     public IntentViewModel Intent { get; }
 
@@ -105,7 +109,11 @@ public sealed partial class TodayViewModel : ObservableObject
         Refresh();
 
         _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
-        _timer.Tick += (_, _) => Refresh();
+        _timer.Tick += (_, _) =>
+        {
+            if (Showing) Refresh();
+            else { SyncTracking(); Intent.Refresh(); }
+        };
         _timer.Start();
     }
 
@@ -142,22 +150,28 @@ public sealed partial class TodayViewModel : ObservableObject
         Refresh();
     }
 
-    public void Refresh()
+    private void SyncTracking()
     {
         IsRecording = _recording.IsRecording;
+        Intent.IsTracking = IsRecording;
         RecordButtonText = IsRecording ? Loc.T("Today_Pause") : Loc.T("Today_Resume");
 
+    }
+
+    public void Refresh()
+    {
+        SyncTracking();
         var localization = Localization.Localization.Instance;
         DateLabel = DateTime.Now.ToString(
             localization.IsEnglish ? "dddd, MMM d, yyyy" : "yyyy 年 M 月 d 日 dddd",
             localization.Culture);
 
+        var today = DateOnly.FromDateTime(DateTime.Now);
         var samples = _recording.SnapshotToday();
         var segments = new SegmentBuilder(_rules.Current).Build(samples);
-        segments = ManualFocusOverlay.Apply(segments, _recording.ManualSpans(DateOnly.FromDateTime(DateTime.Now)));
+        segments = ManualFocusOverlay.ApplyWithGaps(segments, _recording.ManualSpans(today), today);
         Segments = segments;
 
-        var today = DateOnly.FromDateTime(DateTime.Now);
         var summary = DailyAggregator.Aggregate(segments, today, TimeZoneInfo.Local);
 
         IsManualFocus = _recording.IsManualFocus;
@@ -165,18 +179,28 @@ public sealed partial class TodayViewModel : ObservableObject
             ? Loc.T("Today_ManualActive", Fmt.Duration((DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - _recording.ManualStartUtcMs) / 1000.0))
             : Loc.T("Today_ManualIdle");
 
-        Headline = Fmt.Duration(summary.EffectiveSeconds);
-        DistractedText = Fmt.Duration(summary.OffTaskSeconds + summary.AwaySeconds);
-        TotalText = Fmt.Duration(summary.AccountedSeconds);
+        string ClockTime(double sec)
+        {
+            int t = (int)Math.Max(0,Math.Round(sec));
+            if (t < 60 && t > 0) return localization.IsEnglish ? $"{t}s" : $"{t} 秒";
+            if (t < 3600) return localization.IsEnglish ? $"{t / 60} min" : $"{t / 60} 分钟";
+            return localization.IsEnglish ? $"{t / 3600}h {t / 60 % 60:D2}m" : $"{t / 3600} 小时 {t / 60 % 60:D2} 分";
+        }
+
+        Headline = ClockTime(summary.EffectiveSeconds);
+        DistractedText = ClockTime(summary.OffTaskSeconds + summary.AwaySeconds);
+        TotalText = ClockTime(summary.AccountedSeconds);
         Chips = new[]
         {
-            new StateChip(Loc.T("State_ActiveFull"), Fmt.Duration(summary.ActiveSeconds), StateBrush("StateActive")),
-            new StateChip(Loc.T("State_OffTaskFull"), Fmt.Duration(summary.OffTaskSeconds), StateBrush("StateOffTask")),
-            new StateChip(Loc.T("State_AwayFull"), Fmt.Duration(summary.AwaySeconds), StateBrush("StateIdle")),
-            new StateChip(Loc.T("State_SilentFull"), Fmt.Duration(summary.SilentSeconds), StateBrush("StateSilent"))
+            new StateChip(Loc.T("State_ActiveFull"), ClockTime(summary.ActiveSeconds), StateBrush("StateActive")),
+            new StateChip(Loc.T("State_SilentFull"), ClockTime(summary.SilentSeconds), StateBrush("StateSilent")),
+            new StateChip(Loc.T("State_OffTaskFull"), ClockTime(summary.OffTaskSeconds), StateBrush("StateOffTask")),
+            new StateChip(Loc.T("State_AwayFull"), ClockTime(summary.AwaySeconds), StateBrush("StateIdle"))
         };
-        Breakdown = string.Empty;
-        Secondary = string.Empty;
+        Slices = [new(summary.ActiveSeconds,Chips[0].Fill),new(summary.SilentSeconds,Chips[1].Fill),
+            new(summary.OffTaskSeconds,Chips[2].Fill),new(summary.AwaySeconds,Chips[3].Fill)];
+        Breakdown = summary.AccountedSeconds == 0 ? "—" : summary.EffectiveRatio.ToString("0%");
+        Secondary = Loc.T("Today_Tracked",TotalText,DistractedText);
 
         string top = summary.TopDistractions.Count > 0
             ? "  ·  " + string.Join(" / ", summary.TopDistractions.Select(d => $"{d.App} {Fmt.Duration(d.Seconds)}"))
@@ -195,7 +219,13 @@ public sealed partial class TodayViewModel : ObservableObject
 
         // 没手动点过时间轴，就把最新的一段（也就是现在正在用的应用）直接铺在下面，
         // 不用先点一下才看得到内容。
-        if (!_manualSelection)
+        if (ManualSelection && _selected != null)
+        {
+            var instant = _selected.StartUtcMs;
+            _selected = segments.FirstOrDefault(s => s.StartUtcMs <= instant && s.EndUtcMs > instant);
+            ManualSelection = _selected != null;
+        }
+        if (!ManualSelection)
         {
             _selected = segments.Count > 0 ? segments[segments.Count - 1] : null;
         }
@@ -220,14 +250,14 @@ public sealed partial class TodayViewModel : ObservableObject
     public void ShowDetail(Segment segment)
     {
         _selected = segment;
-        _manualSelection = true;
+        ManualSelection = true;
         RenderDetail();
     }
 
     public void ResetDetail()
     {
         _selected = null;
-        _manualSelection = false;
+        ManualSelection = false;
         RenderDetail();
     }
 
@@ -235,8 +265,9 @@ public sealed partial class TodayViewModel : ObservableObject
     {
         if (_selected is null)
         {
+            Reason = string.Empty;
             DetailHeadline = string.Empty;
-            DetailBody = Loc.T("Today_DetailPlaceholder");
+            DetailBody = Loc.T(IsRecording ? "Today_DetailPlaceholder" : "Today_OffHint");
             return;
         }
 
@@ -246,8 +277,13 @@ public sealed partial class TodayViewModel : ObservableObject
             TimelineControl.StateName(_selected.State),
             Fmt.Duration(_selected.DurationSeconds));
 
-        DetailBody = Loc.T("Today_DetailBody",
-            _selected.App,
+        Reason = Loc.T(_selected.RuleId switch {
+            "R1:locked" => "WhyLock", "R2:off-task" => "WhyOff", "R3:active-task" => "WhyInput",
+            "R4:active-neutral" => "WhyNeutral", "R5:media" => "WhyMedia", "R6:visual" => "WhyVisual",
+            "R7:away" => "WhyAway", ManualFocusOverlay.RuleId => "ManualEntry", _ => "WhyFallback"
+        });
+        DetailBody = _selected.RuleId == ManualFocusOverlay.RuleId ? string.Empty : Loc.T("Today_DetailBody",
+            Fmt.AppName(_selected.App),
             Trim(_selected.Title, 90));
     }
 

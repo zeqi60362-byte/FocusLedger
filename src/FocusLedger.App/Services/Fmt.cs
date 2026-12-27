@@ -4,6 +4,10 @@ internal static class Fmt
 {
     private static readonly Dictionary<string, string> AppNames = new(StringComparer.OrdinalIgnoreCase)
     {
+        ["rhino.exe"] = "Rhino",
+        ["photoshop.exe"] = "Photoshop",
+        ["revit.exe"] = "Revit",
+        ["acad.exe"] = "AutoCAD",
         ["weixin.exe"] = "微信",
         ["wechat.exe"] = "微信",
         ["msedge.exe"] = "Edge",
@@ -53,6 +57,25 @@ internal static class Fmt
             return "—";
         }
 
+        if (Localization.Localization.Instance.IsEnglish)
+        {
+            string? name = app.ToLowerInvariant() switch
+            {
+                "weixin.exe" or "wechat.exe" => "WeChat",
+                "explorer.exe" => "File Explorer",
+                "et.exe" => "WPS Sheets",
+                "bilibili.exe" => "Bilibili",
+                "windowsterminal.exe" => "Terminal",
+                "cmd.exe" => "Command Prompt",
+                "searchhost.exe" => "Search",
+                "systemsettings.exe" => "Settings",
+                "taskmgr.exe" => "Task Manager",
+                "lockapp.exe" => "Lock screen",
+                "其他网页" => "Other sites",
+                _=> null
+            };
+            if (name is not null) return name;
+        }
         if (AppNames.TryGetValue(app, out string? friendly))
         {
             return friendly;

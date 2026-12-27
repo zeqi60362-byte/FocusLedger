@@ -6,7 +6,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
-    <AssemblyName>FocusLedger.Probe</AssemblyName>
+    <AssemblyName>FocusTrace.Probe</AssemblyName>
     <RootNamespace>FocusLedger.Probe</RootNamespace>
     <InvariantGlobalization>true</InvariantGlobalization>
   </PropertyGroup>

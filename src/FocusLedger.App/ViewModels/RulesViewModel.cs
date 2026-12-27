@@ -1,120 +1,119 @@
-using System.Collections.ObjectModel;
-using System.Windows.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using FocusLedger.App.Localization;
 using FocusLedger.App.Services;
 using FocusLedger.Core;
+using UiLanguage = FocusLedger.App.Localization.Localization;
 
 namespace FocusLedger.App.ViewModels;
 
 public sealed partial class RuleRow : ObservableObject
 {
-    private readonly Action<RuleRow> _enabledChanged;
-    private readonly Action<RuleRow> _categoryChanged;
-    private readonly bool _ready;
+    private readonly Action<RuleRow> _changed;
 
-    [ObservableProperty]
-    private bool enabled;
+    [ObservableProperty] private bool isNew;
 
-    [ObservableProperty]
-    private ContextLevel category;
-
-    /// <summary>刚创建、还没被点过的那条规则：列表里显示一个绿点。</summary>
-    [ObservableProperty]
-    private bool isNew;
-
-    public RuleRow(Rule rule, Action<RuleRow> enabledChanged, Action<RuleRow> categoryChanged)
+    public RuleRow(Rule rule, Action<RuleRow> changed)
     {
         Rule = rule;
-        _enabledChanged = enabledChanged;
-        _categoryChanged = categoryChanged;
-
-        MatchText = rule.MatchType switch
+        _changed = changed;
+        MatchText = rule.Pattern;
+        string mode = Loc.T(rule.MatchType switch
         {
-            RuleMatchType.Process => Loc.T("Rules_Process", rule.Pattern),
-            RuleMatchType.TitleContains => Loc.T("Rules_Contains", rule.Pattern),
-            _ => Loc.T("Rules_Regex", rule.Pattern)
+            RuleMatchType.Process => "Rule_App",
+            RuleMatchType.TitleContains => "Rule_Keyword",
+            _ => "Rule_MatchType"
+        });
+        bool profile = rule.IsBuiltin && rule.Label?.StartsWith("身份包", StringComparison.Ordinal) == true;
+        SourceText = Loc.T(!rule.IsBuiltin ? "Rules_Custom" : profile ? "Rule_Profile" : "Rules_Builtin");
+        string? label = rule.Label switch
+        {
+            "学习关键词" => Loc.T("Rule_Study"),
+            "任务·写作与编码" => Loc.T("Rule_Work"),
+            "任务·文献阅读" => Loc.T("Rule_Reference"),
+            "任务·学术站点" => Loc.T("Rule_Academic"),
+            "分心·通讯娱乐" => Loc.T("Rule_Social"),
+            "分心·娱乐站点" => Loc.T("Rule_Leisure"),
+            "中性·浏览器" => Loc.T("Rule_Browser"),
+            "中性·系统" => Loc.T("Rule_System"),
+            _ when profile => ProfileName(rule.Label!),
+            _ when !rule.IsBuiltin && rule.Label != rule.Pattern => rule.Label,
+            _ => null
         };
-
-        SourceText = rule.IsBuiltin ? Loc.T("Rules_Builtin") : Loc.T("Rules_Custom");
-        LabelText = string.IsNullOrWhiteSpace(rule.Label) ? "—" : rule.Label;
-        PriorityText = rule.Priority.ToString();
-
-        Enabled = rule.Enabled;
-        Category = rule.Context;
-        _ready = true;
+        LabelText = rule.MatchType == RuleMatchType.TitleRegex ? Loc.T("Rules_Regex", string.Empty).Trim()
+            : string.IsNullOrWhiteSpace(label) ? mode : $"{mode}  ·  {label}";
     }
 
-    public Rule Rule { get; }
+    private static string ProfileName(string label)
+    {
+        var name = label[(label.IndexOf('·') + 1)..];
+        foreach (var entry in RulePacks.All)
+            if (entry.LabelZh == name)
+                return UiLanguage.Instance.IsEnglish ? entry.LabelEn : entry.LabelZh;
+        return UiLanguage.Instance.IsEnglish ? Loc.T("Rule_Profile") : name;
+    }
 
+    public Rule Rule { get; private set; }
     public string MatchText { get; }
-
-    public string SourceText { get; }
-
     public string LabelText { get; }
-
-    public string PriorityText { get; }
-
+    public string SourceText { get; }
     public bool IsBuiltin => Rule.IsBuiltin;
-
     public bool IsUser => !Rule.IsBuiltin;
-
-    public string CategoryText => Category switch
+    public string CategoryHint => Loc.T(IsUser ? "Rules_CycleHint" : "Rule_BuiltinHint");
+    public string CategoryText => RulesViewModel.CategoryName(Rule.Context);
+    public bool IsTask => Rule.Context == ContextLevel.Task;
+    public bool IsDistraction => Rule.Context == ContextLevel.Distraction;
+    public bool Enabled
     {
-        ContextLevel.Task => Loc.T("Cat_Task"),
-        ContextLevel.Neutral => Loc.T("Cat_Neutral"),
-        _ => Loc.T("Cat_Distraction")
-    };
-
-    public Brush CategoryBrush => Category switch
-    {
-        ContextLevel.Task => new SolidColorBrush(Color.FromRgb(0x4A, 0xDE, 0x80)),
-        ContextLevel.Neutral => new SolidColorBrush(Color.FromRgb(0x8A, 0x8A, 0x94)),
-        _ => new SolidColorBrush(Color.FromRgb(0xF8, 0x71, 0x71))
-    };
-
-    public Brush CategoryBackground => Category switch
-    {
-        ContextLevel.Task => new SolidColorBrush(Color.FromArgb(0x33, 0x4A, 0xDE, 0x80)),
-        ContextLevel.Neutral => new SolidColorBrush(Color.FromArgb(0x26, 0x8A, 0x8A, 0x94)),
-        _ => new SolidColorBrush(Color.FromArgb(0x33, 0xF8, 0x71, 0x71))
-    };
-
-    partial void OnEnabledChanged(bool value)
-    {
-        if (_ready)
+        get => Rule.Enabled;
+        set
         {
-            _enabledChanged(this);
+            if (value == Rule.Enabled) return;
+            Rule = Rule with { Enabled = value };
+            OnPropertyChanged();
+            _changed(this);
         }
     }
 
-    partial void OnCategoryChanged(ContextLevel value)
+    public void ChangeCategory(ContextLevel next)
     {
-        if (!_ready)
-        {
-            return;
-        }
-
+        Rule = Rule with { Context = next };
         OnPropertyChanged(nameof(CategoryText));
-        OnPropertyChanged(nameof(CategoryBrush));
-        OnPropertyChanged(nameof(CategoryBackground));
-        _categoryChanged(this);
+        OnPropertyChanged(nameof(IsTask));
+        OnPropertyChanged(nameof(IsDistraction));
     }
+}
+
+public sealed record RecentWindow(string App, string Title)
+{
+    public string Display => string.IsNullOrWhiteSpace(Title) ? App : $"{App}  ·  {Title}";
 }
 
 public sealed partial class RulesViewModel : ObservableObject
 {
     private readonly RuleService _rules;
     private readonly RecordingService _recording;
+    private AppLanguage? _language;
+    private IReadOnlyList<RuleRow> _all = Array.Empty<RuleRow>();
+    private int? _newId;
+    private int _recentVersion;
 
-    [ObservableProperty]
-    private string status = string.Empty;
+    [ObservableProperty] private string status = string.Empty;
+    [ObservableProperty] private IReadOnlyList<RuleRow> rows = Array.Empty<RuleRow>();
+    [ObservableProperty] private IReadOnlyList<RecentWindow> recents = Array.Empty<RecentWindow>();
+    [ObservableProperty] private RecentWindow? selectedRecent;
+    [ObservableProperty] private string query = string.Empty;
+    [ObservableProperty] private bool onlyMine;
+    [ObservableProperty] private string pattern = string.Empty;
+    [ObservableProperty] private int mode;
+    [ObservableProperty] private int categoryIndex;
 
-    [ObservableProperty]
-    private string currentApp = string.Empty;
-
-    public ObservableCollection<RuleRow> Rows { get; } = new();
+    public string Example => Loc.T(Mode == 0 ? "Rule_KeywordExample" : "Rule_AppExample");
+    public string Help => Loc.T(Mode == 0 ? "Rule_KeywordHint" : "Rule_AppHint");
+    public string CountLabel => Rows.Count == 1 ? Loc.T("Rule_One") : Loc.T("Rule_Count", Rows.Count);
+    public string EmptyMessage => Loc.T(string.IsNullOrWhiteSpace(Query) ? "Rule_NoCustom" : "Rule_NoResult");
+    public bool HasRecents => Recents.Count > 0;
+    public event EventHandler? RevealNew;
 
     public RulesViewModel(RuleService rules, RecordingService recording)
     {
@@ -123,180 +122,163 @@ public sealed partial class RulesViewModel : ObservableObject
         Reload();
     }
 
+    // Keep the current list and scroll position when a category or enabled flag changes.
+    // RulesChanged can also be fired by the settings page, where the whole catalog changes.
     public void Reload()
     {
-        Rows.Clear();
-
-        foreach (var rule in _rules.EffectiveRules)
+        bool languageChanged = _language != UiLanguage.Instance.Language;
+        if (!languageChanged && _all.Select(r => r.Rule).SequenceEqual(_rules.Catalog))
+            return;
+        if (languageChanged)
         {
-            Rows.Add(new RuleRow(rule, OnEnabledChanged, OnCategoryChanged));
+            _language = UiLanguage.Instance.Language;
+            Status = string.Empty;
+            OnPropertyChanged(nameof(Example));
+            OnPropertyChanged(nameof(Help));
         }
 
-        if (_newRule is { } target)
+        var previous = languageChanged ? null : _all.ToDictionary(r => r.Rule);
+        _all = _rules.Catalog.Select(rule =>
         {
-            foreach (var row in Rows)
-            {
-                row.IsNew = row.Rule.MatchType == target.Type
-                    && string.Equals(row.Rule.Pattern, target.Pattern, StringComparison.OrdinalIgnoreCase);
-            }
-        }
-
-        RefreshRecents();
-        var current = _recording.Current;
-        CurrentApp = current is null
-            ? Loc.T("Today_Waiting")
-            : $"{current.App}  ·  {Trim(current.Title, 50)}";
+            var row = previous?.GetValueOrDefault(rule) ?? new RuleRow(rule, OnEnabledChanged);
+            row.IsNew = row.IsUser && row.Rule.Id == _newId;
+            return row;
+        }).ToArray();
+        Filter();
     }
 
-    public ObservableCollection<string> Recents { get; } = new();
-
-    [ObservableProperty]
-    private string selectedRecent = string.Empty;
-
-    private readonly Dictionary<string, Sample> _recentMap = new(StringComparer.Ordinal);
-
-    /// <summary>刚建的规则；Reload() 会重建列表，靠它把绿点标回去。</summary>
-    private (RuleMatchType Type, string Pattern)? _newRule;
-
-    private void RefreshRecents()
+    partial void OnQueryChanged(string value) => Filter();
+    partial void OnOnlyMineChanged(bool value) => Filter();
+    partial void OnModeChanged(int value)
     {
-        Recents.Clear();
-        _recentMap.Clear();
+        OnPropertyChanged(nameof(Example));
+        OnPropertyChanged(nameof(Help));
+    }
 
-        foreach (var sample in _recording.RecentWindows())
-        {
-            string label = $"{sample.App}  ·  {Trim(sample.Title, 46)}";
-            if (_recentMap.ContainsKey(label))
-            {
-                continue;
-            }
+    private void Filter()
+    {
+        string term = Query.Trim();
+        Rows = term.Length == 0 && !OnlyMine ? _all : _all.Where(r => (!OnlyMine || r.IsUser)
+            && (r.MatchText.Contains(term, StringComparison.OrdinalIgnoreCase)
+                || r.LabelText.Contains(term, StringComparison.OrdinalIgnoreCase)
+                || r.SourceText.Contains(term, StringComparison.OrdinalIgnoreCase))).ToArray();
+        OnPropertyChanged(nameof(CountLabel));
+        OnPropertyChanged(nameof(EmptyMessage));
+    }
 
-            _recentMap[label] = sample;
-            Recents.Add(label);
-        }
-
-        if (Recents.Count > 0 && !Recents.Contains(SelectedRecent))
-        {
-            SelectedRecent = Recents[0];
-        }
+    // Read only the in-memory snapshot. Never rescan the day on each rule edit.
+    public async Task LoadRecentsAsync(bool announce = false)
+    {
+        int version = ++_recentVersion;
+        var windows = await Task.Run(() => _recording.RecentWindows()
+            .Select(s => new RecentWindow(s.App, s.Title)).ToArray());
+        if (version != _recentVersion) return;
+        var previous = SelectedRecent;
+        Recents = windows;
+        SelectedRecent = windows.FirstOrDefault(r => r == previous) ?? windows.FirstOrDefault();
+        OnPropertyChanged(nameof(HasRecents));
+        if (announce) Status = Loc.T("Rules_Refreshed", windows.Length);
     }
 
     [RelayCommand]
-    private void NewRuleFromCurrent()
+    private Task RefreshWindowListAsync() => LoadRecentsAsync(true);
+
+    [RelayCommand]
+    private void UseWindow()
     {
-        _recentMap.TryGetValue(SelectedRecent ?? string.Empty, out var picked);
-        var current = picked ?? _recording.Current;
-        if (current is null || string.IsNullOrEmpty(current.App))
+        if (SelectedRecent is not { } window) return;
+        string keyword = ExtractionKeyword(window.Title);
+        bool useTitle = keyword.Length >= 2 && (_rules.FindProcessRule(window.App) is not null
+            || window.App.ToLowerInvariant() is "chrome.exe" or "msedge.exe" or "firefox.exe" or "brave.exe" or "opera.exe");
+        Mode = useTitle ? 0 : 1;
+        Pattern = useTitle ? keyword : window.App;
+        CategoryIndex = useTitle ? 2 : 0;
+        Status = Loc.T("Rule_Check");
+    }
+
+    [RelayCommand]
+    private void SaveRule()
+    {
+        string text = Pattern.Trim();
+        var type = Mode == 0 ? RuleMatchType.TitleContains : RuleMatchType.Process;
+        if (type == RuleMatchType.Process)
         {
-            Status = Loc.T("Rules_NoSample");
+            if (text.Length == 0 || text.IndexOfAny(System.IO.Path.GetInvalidFileNameChars()) >= 0
+                || text.Equals(".exe", StringComparison.OrdinalIgnoreCase))
+            {
+                Status = Loc.T("Rule_InvalidApp");
+                return;
+            }
+            if (!text.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+                text += ".exe";
+        }
+        else if (text.Length < 2)
+        {
+            Status = Loc.T("Rule_Invalid");
+            return;
+        }
+        if (_rules.UserRules.Any(r => r.MatchType == type && r.Pattern.Equals(text, StringComparison.OrdinalIgnoreCase)))
+        {
+            OnlyMine = true;
+            Query = text;
+            Status = Loc.T("Rule_Duplicate");
             return;
         }
 
-        var existing = _rules.FindProcessRule(current.App);
+        bool title = type == RuleMatchType.TitleContains;
+        var category = CategoryIndex switch { 0 => ContextLevel.Task, 1 => ContextLevel.Neutral, _ => ContextLevel.Distraction };
+        var created = _rules.AddRule(type, text, category, title ? AppClass.Reading : AppClass.Typing,
+            priority: title ? 4 : 5, label: text);
 
-        // 这个应用已经有进程级规则时，改成按标题关键词建一条，否则同一款浏览器
-        // 只能整体设成分心（看视频和查文献会被一锅端）。
-        if (existing is not null)
-        {
-            string keyword = ExtractionKeyword(current.Title);
-            if (keyword.Length < 2)
-            {
-                Status = Loc.T("Rules_Exists", current.App);
-                return;
-            }
-
-            if (_rules.EffectiveRules.Any(r => r.MatchType == RuleMatchType.TitleContains
-                    && string.Equals(r.Pattern, keyword, StringComparison.OrdinalIgnoreCase)))
-            {
-                Status = Loc.T("Rules_Exists", keyword);
-                return;
-            }
-
-            _rules.AddRule(
-                RuleMatchType.TitleContains,
-                keyword,
-                ContextLevel.Distraction,
-                AppClass.Other,
-                priority: 4,
-                label: keyword);
-
-            _newRule = (RuleMatchType.TitleContains, keyword);
-            Status = Loc.T("Rules_Created", keyword);
-            Reload();
-            return;
-        }
-
-        _rules.AddRule(
-            RuleMatchType.Process,
-            current.App,
-            ContextLevel.Task,
-            AppClass.Typing,
-            priority: 5,
-            label: current.App);
-
-        _newRule = (RuleMatchType.Process, current.App);
-        Status = Loc.T("Rules_Created", current.App);
+        _newId = created.Id;
+        Pattern = string.Empty;
+        Query = string.Empty;
         Reload();
+        Status = Loc.T("Rule_Saved", text, CategoryName(category));
+        RevealNew?.Invoke(this, EventArgs.Empty);
     }
 
-    /// <summary>重新读一遍「刚才在用的窗口」，下拉框里的选项不会自己更新。</summary>
-    [RelayCommand]
-    private void RefreshWindowList()
-    {
-        RefreshRecents();
-        CurrentApp = _recording.Current is { } current
-            ? $"{current.App}  ·  {Trim(current.Title, 50)}"
-            : Loc.T("Today_Waiting");
-        Status = Loc.T("Rules_Refreshed", Recents.Count);
-    }
-
-    /// <summary>点一下刚建的规则，绿点消失，之后和别的规则一样。</summary>
     [RelayCommand]
     private void ClearNew(RuleRow? row)
     {
-        if (row is null || !row.IsNew)
-        {
-            return;
-        }
-
+        if (row is not { IsNew: true }) return;
         row.IsNew = false;
-        _newRule = null;
+        _newId = null;
     }
 
     [RelayCommand]
     private void CycleCategory(RuleRow? row)
     {
-        if (row is null)
-        {
-            return;
-        }
-
+        if (row is null) return;
         if (row.IsBuiltin)
         {
-            Status = Loc.T("Rules_BuiltinReadonly");
+            Mode = row.Rule.MatchType == RuleMatchType.Process ? 1 : 0;
+            Pattern = row.Rule.Pattern;
+            CategoryIndex = (int)row.Rule.Context;
+            Status = Loc.T("Rule_Check");
             return;
         }
 
-        var next = row.Category switch
+        var next = row.Rule.Context switch
         {
             ContextLevel.Task => ContextLevel.Neutral,
             ContextLevel.Neutral => ContextLevel.Distraction,
             _ => ContextLevel.Task
         };
-
         _rules.SetCategory(row.Rule, next);
+        row.ChangeCategory(next);
         Status = Loc.T("Rules_CategoryChanged", row.Rule.Pattern, CategoryName(next));
     }
 
     [RelayCommand]
     private void Delete(RuleRow? row)
     {
-        if (row is null || row.IsBuiltin)
-        {
-            return;
-        }
-
+        if (row is null || row.IsBuiltin) return;
+        if (System.Windows.MessageBox.Show(Loc.T("Rule_Confirm", row.Rule.Pattern), Loc.T("Rules_Title"),
+                System.Windows.MessageBoxButton.YesNo, System.Windows.MessageBoxImage.Question,
+                System.Windows.MessageBoxResult.No) != System.Windows.MessageBoxResult.Yes) return;
         _rules.Delete(row.Rule);
+        if (row.Rule.Id == _newId) _newId = null;
         Status = Loc.T("Rules_Deleted", row.Rule.Pattern);
         Reload();
     }
@@ -304,56 +286,26 @@ public sealed partial class RulesViewModel : ObservableObject
     private void OnEnabledChanged(RuleRow row)
     {
         _rules.SetEnabled(row.Rule, row.Enabled);
-        Status = Loc.T(
-            "Rules_Toggled",
-            row.Rule.Pattern,
-            Loc.T(row.Enabled ? "Rules_On" : "Rules_Off"));
+        Status = Loc.T("Rules_Toggled", row.Rule.Pattern, Loc.T(row.Enabled ? "Rules_On" : "Rules_Off"));
     }
 
-    private void OnCategoryChanged(RuleRow row)
+    internal static string CategoryName(ContextLevel level) => Loc.T(level switch
     {
-        if (!row.IsUser)
-        {
-            return;
-        }
+        ContextLevel.Task => "Cat_Task",
+        ContextLevel.Neutral => "Cat_Neutral",
+        _ => "Cat_Distraction"
+    });
 
-        _rules.SetCategory(row.Rule, row.Category);
-    }
-
-    private static string CategoryName(ContextLevel level) => level switch
-    {
-        ContextLevel.Task => Loc.T("Cat_Task"),
-        ContextLevel.Neutral => Loc.T("Cat_Neutral"),
-        _ => Loc.T("Cat_Distraction")
-    };
-
-    private static string Trim(string value, int max) =>
-        string.IsNullOrEmpty(value) ? Loc.T("Today_NoTitle")
-        : value.Length <= max ? value
-        : value[..(max - 1)] + "…";
-    /// <summary>从窗口标题里取一个能代表当前页面的关键词：去掉浏览器后缀与「和另外 N 个页面」。</summary>
     private static string ExtractionKeyword(string? title)
     {
-        if (string.IsNullOrWhiteSpace(title))
-        {
-            return string.Empty;
-        }
-
+        if (string.IsNullOrWhiteSpace(title)) return string.Empty;
         string text = title.Trim();
-
         int extra = text.IndexOf(" 和另外", StringComparison.Ordinal);
-        if (extra > 4)
-        {
-            text = text[..extra];
-        }
-
+        if (extra >= 2) text = text[..extra];
         int dash = text.LastIndexOf(" - ", StringComparison.Ordinal);
-        if (dash > 6)
-        {
-            text = text[..dash];
-        }
-
+        if (dash >= 2) text = text[..dash];
         text = text.Trim();
-        return text.Length > 40 ? text[..40] : text;
+        if (text.Length <= 60) return text;
+        return text[..(char.IsHighSurrogate(text[59]) ? 59 : 60)];
     }
 }

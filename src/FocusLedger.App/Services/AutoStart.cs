@@ -6,14 +6,15 @@ namespace FocusLedger.App.Services;
 public static class AutoStart
 {
     private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
-    private const string ValueName = "FocusLedger";
+    private const string ValueName = "FocusTrace";
 
     public static bool IsEnabled()
     {
         try
         {
             using var key = Registry.CurrentUser.OpenSubKey(RunKey, writable: false);
-            return key?.GetValue(ValueName) is string value && value.Length > 0;
+            return key?.GetValue(ValueName) is string value &&
+                string.Equals(value.Trim().Trim('"'), Environment.ProcessPath, StringComparison.OrdinalIgnoreCase);
         }
         catch (Exception)
         {
@@ -41,7 +42,7 @@ public static class AutoStart
             }
             else
             {
-                key.DeleteValue(ValueName, throwOnMissingValue: false);
+                if (IsEnabled()) key.DeleteValue(ValueName, throwOnMissingValue: false);
             }
         }
         catch (Exception)

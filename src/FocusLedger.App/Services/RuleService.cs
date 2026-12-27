@@ -1,4 +1,4 @@
-﻿using FocusLedger.Core;
+using FocusLedger.Core;
 using FocusLedger.Storage;
 
 namespace FocusLedger.App.Services;
@@ -7,7 +7,7 @@ namespace FocusLedger.App.Services;
 /// 规则的唯一权威来源：内置规则（代码）+ 用户规则（数据库）+ 内置规则的启用状态。
 /// 任何变更都会重建 <see cref="RuleEngine"/>，并通知界面刷新。
 /// </summary>
-public sealed class RuleService
+public sealed class RuleService : IRuleEngine
 {
     private readonly FocusLedgerStore _store;
 
@@ -21,6 +21,7 @@ public sealed class RuleService
     }
 
     public string Profile => _profile;
+    public RuleMatch Match(string app, string title) => Current.Match(app, title);
 
     /// <summary>切换身份后重算规则；界面刷新与历史重算都靠这个事件。</summary>
     public void SetProfile(string profile)
@@ -38,7 +39,10 @@ public sealed class RuleService
     /// <summary>当前生效的规则引擎。报告与采集都应使用它。</summary>
     public RuleEngine Current { get; private set; } = RuleEngine.Default;
 
-    /// <summary>当前实际生效的全部规则（已排除被停用的内置规则）。</summary>
+    /// <summary>规则管理页显示所有选中身份适用的规则，包括已停用项，方便随时恢复。</summary>
+    public IReadOnlyList<Rule> Catalog { get; private set; } = Array.Empty<Rule>();
+
+    /// <summary>仅启用的规则进入判定引擎。</summary>
     public IReadOnlyList<Rule> EffectiveRules { get; private set; } = Array.Empty<Rule>();
 
     public IReadOnlyList<Rule> UserRules { get; private set; } = Array.Empty<Rule>();
@@ -52,14 +56,14 @@ public sealed class RuleService
         UserRules = _store.LoadUserRules();
         DisabledBuiltin = _store.LoadDisabledBuiltinIds();
 
-        EffectiveRules = BuiltinRules.All
-            .Where(r => !DisabledBuiltin.Contains(r.Id))
-            .Concat(RulePacks.BuildRules(_profile))
+        Catalog = RulePacks.CreateCatalog(_profile)
+            .Select(r => DisabledBuiltin.Contains(r.Id) ? r with { Enabled = false } : r)
             .Concat(UserRules)
             .OrderBy(r => r.Priority)
             .ThenBy(r => r.Id)
             .ToList();
 
+        EffectiveRules = Catalog.Where(r => r.Enabled).ToArray();
         Current = new RuleEngine(EffectiveRules);
         Changed?.Invoke(this, EventArgs.Empty);
     }

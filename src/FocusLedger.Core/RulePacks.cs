@@ -1,10 +1,8 @@
-﻿using System;
-
 namespace FocusLedger.Core;
 
 /// <summary>
-/// 身份规则包：同一款软件在不同职业里性质不同（PS 对设计师是工作、对别的专业未必）。
-/// 首次启动选定身份后只启用对应那一包，减少误判；换身份后历史会按新规则重算。
+/// 通用规则始终随职业组合启用，custom 则交给用户自己定义规则。
+/// 这里仅组装内置规则，用户规则与停用状态由 RuleService 合并。
 /// </summary>
 public static class RulePacks
 {
@@ -18,98 +16,119 @@ public static class RulePacks
         ("admin", "行政 / 办公", "Office & Admin")
     };
 
-    private static readonly Dictionary<string, string[]> Packs = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ["research"] = new[]
-        {
-            "zotero.exe", "endnote.exe", "mendeley.exe", "jabref.exe",
-            "spss.exe", "stata.exe", "stata-mp.exe", "jasp.exe", "rstudio.exe",
-            "matlab.exe", "origin.exe", "prism.exe", "graphpad prism.exe",
-            "texstudio.exe", "texmaker.exe", "winamp.exe", "jupyter.exe", "anaconda-navigator.exe"
-        },
-        ["design"] = new[]
-        {
-            "photoshop.exe", "illustrator.exe", "indesign.exe", "lightroom.exe", "acrobat.exe",
-            "rhino.exe", "autocad.exe", "acad.exe", "sketchup.exe", "revit.exe",
-            "3dsmax.exe", "blender.exe", "cinema 4d.exe", "c4d.exe",
-            "archicad.exe", "vectorworks.exe", "lumion.exe", "enscape.exe", "vray.exe",
-            "arcgispro.exe", "arcmap.exe", "qgis.exe", "qgis-ltr-bin.exe"
-        },
-        ["code"] = new[]
-        {
-            "code.exe", "cursor.exe", "devenv.exe", "pycharm64.exe", "idea64.exe",
-            "webstorm64.exe", "goland64.exe", "rider64.exe", "studio64.exe",
-            "sublime_text.exe", "notepad++.exe", "windowsterminal.exe", "wt.exe",
-            "docker desktop.exe", "postman.exe", "git-bash.exe", "mintty.exe"
-        },
-        ["writing"] = new[]
-        {
-            "winword.exe", "wps.exe", "scrivener.exe", "ulysses.exe",
-            "typora.exe", "obsidian.exe", "notion.exe", "evernote.exe",
-            "youdaonote.exe", "typora.exe", "zotero.exe"
-        },
-        ["admin"] = new[]
-        {
-            "excel.exe", "et.exe", "powerpnt.exe", "wpp.exe", "outlook.exe",
-            "zoom.exe", "teams.exe", "acrobat.exe", "onenote.exe", "visio.exe"
-        }
-    };
+    private static readonly (string Profile, Rule Rule)[] Specialty = BuildSpecialties();
+    private static readonly IReadOnlyList<Rule> General = BuildGeneral();
 
+    /// <summary>忽略无效项，固定组合顺序。custom 独立使用，general 表示没有附加职业。</summary>
     public static string Normalize(string? profile)
     {
-        if (string.IsNullOrWhiteSpace(profile))
-        {
-            return "general";
-        }
+        var ids = (profile ?? string.Empty)
+            .Split('+', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-        string key = profile.Trim().ToLowerInvariant();
-        if (key == "custom")
+        if (ids.Contains("custom"))
         {
             return "custom";
         }
 
-        return Packs.ContainsKey(key) ? key : "general";
+        string selection = string.Join('+', All
+            .Where(p => p.Id != "general" && ids.Contains(p.Id))
+            .Select(p => p.Id));
+        return selection.Length == 0 ? "general" : selection;
     }
 
     public static string LabelOf(string? profile)
     {
         string key = Normalize(profile);
-        foreach (var (id, zh, _) in All)
+        if (key == "custom")
         {
-            if (string.Equals(id, key, StringComparison.OrdinalIgnoreCase))
+            return "自定义";
+        }
+
+        string[] ids = key.Split('+');
+        return string.Join(" + ", All.Where(p => ids.Contains(p.Id)).Select(p => p.LabelZh));
+    }
+
+    /// <summary>仅返回选中的职业附加规则，便于预览每个选项带来的变化。</summary>
+    public static IReadOnlyList<Rule> BuildRules(string? profile) => SelectSpecialties(Normalize(profile));
+
+    /// <summary>返回选中的完整内置规则。匹配顺序由 RuleEngine 按优先级决定。</summary>
+    public static IReadOnlyList<Rule> CreateCatalog(string? profile)
+    {
+        string key = Normalize(profile);
+        return key switch
+        {
+            "general" => General,
+            "custom" => Array.Empty<Rule>(),
+            _ => General.Concat(SelectSpecialties(key)).ToArray()
+        };
+    }
+
+    private static Rule[] SelectSpecialties(string key)
+    {
+        string[] ids = key.Split('+');
+        return Specialty.Where(s => ids.Contains(s.Profile)).Select(s => s.Rule).ToArray();
+    }
+
+    private static IReadOnlyList<Rule> BuildGeneral()
+    {
+        // 旧的全集也包含职业应用。移除这些重合项，才能在取消选择或停用后回到中性。
+        // 保留 Word、Excel、WPS、PDF 阅读器、学习与娱乐网站等共通规则及其原始 ID。
+        var specialApps = Specialty.Select(s => s.Rule.Pattern).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return BuiltinRules.All
+            .Where(r => r.MatchType != RuleMatchType.Process || !specialApps.Contains(r.Pattern))
+            .DistinctBy(r => (r.MatchType, r.Pattern.ToUpperInvariant()))
+            .ToList().AsReadOnly();
+    }
+
+    private static (string Profile, Rule Rule)[] BuildSpecialties()
+    {
+        var result = new List<(string Profile, Rule Rule)>();
+        // 停用状态按 ID 保存。各组分配独立号段，仅在末尾追加新条目，勿重新排序。
+        void Add(string profile, int firstId, AppClass appClass, params string[] apps)
+        {
+            string label = "身份包·" + LabelOf(profile);
+            foreach (string app in apps)
             {
-                return zh;
+                result.Add((profile, new Rule(firstId++, RuleMatchType.Process, app,
+                    ContextLevel.Task, appClass, Priority: 11, Label: label)));
             }
         }
 
-        return "通用";
-    }
+        Add("research", 901_000, AppClass.Reading,
+            "zotero.exe", "endnote.exe", "mendeley.exe", "jabref.exe",
+            "mendeleydesktop.exe", "mendeley reference manager.exe", "notexpress.exe");
+        Add("research", 901_100, AppClass.Typing,
+            "spss.exe", "statistics.exe", "stata.exe", "stata-mp.exe", "jasp.exe", "rstudio.exe",
+            "matlab.exe", "origin.exe", "prism.exe", "graphpad prism.exe", "texstudio.exe",
+            "texmaker.exe", "jupyter.exe", "anaconda-navigator.exe", "statamp-64.exe",
+            "statase-64.exe", "statabe-64.exe", "origin64.exe", "jamovi.exe", "jupyterlab.exe");
 
-    /// <summary>该身份包对应的规则，优先级 11（高于通用写作类，低于学习关键词）。</summary>
-    public static IReadOnlyList<Rule> BuildRules(string? profile)
-    {
-        string key = Normalize(profile);
-        if (!Packs.TryGetValue(key, out var apps))
-        {
-            return Array.Empty<Rule>();
-        }
+        Add("design", 902_000, AppClass.Typing,
+            "photoshop.exe", "illustrator.exe", "indesign.exe", "lightroom.exe",
+            "rhino.exe", "autocad.exe", "acad.exe", "sketchup.exe", "revit.exe",
+            "3dsmax.exe", "blender.exe", "cinema 4d.exe", "c4d.exe",
+            "archicad.exe", "vectorworks.exe", "lumion.exe", "enscape.exe", "vray.exe",
+            "arcgispro.exe", "arcmap.exe", "qgis.exe", "qgis-ltr-bin.exe", "qgis-bin.exe",
+            "figma.exe", "d5render.exe", "sldworks.exe", "inkscape.exe");
 
-        var rules = new List<Rule>(apps.Length);
-        int id = 900_000;
-        foreach (string app in apps)
-        {
-            rules.Add(new Rule(
-                id++,
-                RuleMatchType.Process,
-                app,
-                ContextLevel.Task,
-                AppClass.Typing,
-                Priority: 11,
-                Enabled: true,
-                IsBuiltin: true,
-                Label: $"身份包·{LabelOf(key)}"));
-        }
+        Add("code", 903_000, AppClass.Typing,
+            "code.exe", "cursor.exe", "devenv.exe", "pycharm64.exe", "idea64.exe",
+            "webstorm64.exe", "goland64.exe", "rider64.exe", "studio64.exe",
+            "sublime_text.exe", "notepad++.exe", "windowsterminal.exe", "wt.exe",
+            "docker desktop.exe", "postman.exe", "git-bash.exe", "mintty.exe",
+            "powershell.exe", "pwsh.exe", "cmd.exe", "code - insiders.exe",
+            "clion64.exe", "datagrip64.exe", "windsurf.exe", "zed.exe");
 
-        return rules;
+        Add("writing", 904_000, AppClass.Typing,
+            "scrivener.exe", "typora.exe", "obsidian.exe", "notion.exe", "evernote.exe",
+            "youdaonote.exe", "marktext.exe", "logseq.exe", "ia writer.exe", "joplin.exe");
+
+        Add("admin", 905_000, AppClass.Typing,
+            "outlook.exe", "olk.exe", "onenote.exe", "visio.exe", "msaccess.exe", "winproj.exe");
+        Add("admin", 905_100, AppClass.Media,
+            "zoom.exe", "teams.exe", "ms-teams.exe", "wemeetapp.exe", "webex.exe");
+
+        return result.ToArray();
     }
 }

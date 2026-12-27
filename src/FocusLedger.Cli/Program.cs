@@ -16,10 +16,25 @@ internal static class Program
         Console.OutputEncoding = System.Text.Encoding.UTF8;
 
         string command = args.Length > 0 ? args[0].ToLowerInvariant() : "help";
-        string databasePath = Option(args, "--db") ?? FocusLedgerStore.DefaultDatabasePath;
 
         try
         {
+            string? custom = Option(args, "--db");
+            if (args.Contains("--db") && (string.IsNullOrWhiteSpace(custom) || custom.StartsWith("--", StringComparison.Ordinal)))
+                throw new ArgumentException("--db 后需要指定本副本的数据库文件。");
+
+            string databasePath = string.IsNullOrWhiteSpace(custom)
+                ? FocusLedgerStore.DefaultDatabasePath : Path.GetFullPath(custom);
+            // A copied command line must not open a legacy database, even for a report:
+            // initializing a SQLite connection may update the schema or WAL.
+            if (custom is not null)
+            {
+                string legacy = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                    "FocusLedger") + Path.DirectorySeparatorChar;
+                if (databasePath.StartsWith(legacy, StringComparison.OrdinalIgnoreCase))
+                    throw new ArgumentException("此路径属于旧版数据目录。请使用独立副本。");
+            }
+
             return command switch
             {
                 "probe" => await ProbeAsync(OptionInt(args, "--seconds", 20)),
@@ -42,21 +57,22 @@ internal static class Program
     {
         Console.WriteLine(
             """
-            focusledger — 本地注意力审计
+            专注实录 · FocusTrace 命令行工具
 
-            用法:
-              focusledger probe   [--seconds N]          实时打印信号，不写数据库
-              focusledger capture [--minutes N] [--db P] 采集一段时间并立刻出报告
-              focusledger report  [--date YYYY-MM-DD]    生成某天的对账报告
-              focusledger report  --range 30d [--export md] [--out X.md]
-                                                        生成一段时间的审计报告；
+            常用命令
+              FocusTrace.Cli probe   [--seconds N]          实时打印信号，不写数据库
+              FocusTrace.Cli capture [--minutes N] [--db P] 采集一段时间并立刻出报告
+              FocusTrace.Cli report  [--date YYYY-MM-DD]    生成某天的对账报告
+              FocusTrace.Cli report  --range 30d [--export md] [--out X.md]
+                                                        生成一段时间的使用报告
                                                         --export md 输出可发布的 Markdown
-              focusledger import  --file X.csv           导入外部计时器记录
-              focusledger reconcile [--date YYYY-MM-DD]  声称 vs 实证对账
-              focusledger prune   [--days N]             清理 N 天前的原始样本
+              FocusTrace.Cli import  --file X.csv           导入外部计时器记录
+              FocusTrace.Cli reconcile [--date YYYY-MM-DD]  对比计时记录与实际投入
+              FocusTrace.Cli prune   [--days N]             清理 N 天前的原始样本
 
-            数据库默认位置:
-              %LOCALAPPDATA%\FocusLedger\data.db
+            命令行默认使用可执行文件旁的独立数据库。
+              本地数据\data.db
+            数据命令可用 --db 选择本副本的数据库文件。probe 会在终端显示窗口标题。
             """);
         return 0;
     }
@@ -69,7 +85,7 @@ internal static class Program
         await collector.StartAsync();
 
         Console.WriteLine();
-        Console.WriteLine("FocusLedger · 信号探针（不写库）");
+        Console.WriteLine("专注实录 · FocusTrace 信号探针（不写库）");
         Console.WriteLine($"键盘钩子: {(collector.HooksInstalled ? "已安装" : "未安装（降级模式）")}   媒体信号: {(collector.MediaAvailable ? "可用" : "不可用")}");
         Console.WriteLine();
         Console.WriteLine("  时间      应用                    空闲   变化  媒体        标题");
@@ -145,7 +161,7 @@ internal static class Program
         int days = ParseRangeDays(range);
         if (days <= 0)
         {
-            Console.WriteLine("用法：focusledger report --range 30d [--export md] [--out 报告.md]");
+            Console.WriteLine("用法：FocusTrace.Cli report --range 30d [--export md] [--out 报告.md]");
             return 1;
         }
 
@@ -321,10 +337,10 @@ internal static class Program
         int active = data.TotalDaysWithData;
         double avgEffective = data.Effective / Math.Max(1, active);
 
-        sb.AppendLine($"# 注意力审计 · {data.From:yyyy-MM-dd} → {data.To:yyyy-MM-dd}");
+        sb.AppendLine($"# 专注实录 · 时间报告 · {data.From:yyyy-MM-dd} → {data.To:yyyy-MM-dd}");
         sb.AppendLine();
         sb.AppendLine($"> {data.Rows.Count} 天里有用数据的是 **{active} 天**，共 {data.TotalSamples:N0} 条样本。" +
-                      "全部数据由 FocusLedger 在本机采集，未上传任何内容。");
+                      "专注实录 FocusTrace 在本机处理这些数据。");
         sb.AppendLine();
 
         sb.AppendLine("## 一、总体");
@@ -414,7 +430,7 @@ internal static class Program
         sb.AppendLine("- **离席** 不是休息，是「没有正面证据」——锁屏、走开、发呆都会落到这里。");
         sb.AppendLine("- 只有**有数据的天**才计入日均，没开机的那天不会稀释平均值。");
         sb.AppendLine();
-        sb.AppendLine($"> 生成于 {DateTime.Now:yyyy-MM-dd HH:mm}，FocusLedger · 专注账本");
+        sb.AppendLine($"> 生成于 {DateTime.Now:yyyy-MM-dd HH:mm}，专注实录 · FocusTrace");
 
         return sb.ToString();
     }
@@ -464,7 +480,7 @@ internal static class Program
 
         if (samples.Count == 0)
         {
-            Console.WriteLine($"{date:yyyy-MM-dd} 没有采集数据。先运行 focusledger capture 采集一段时间。");
+            Console.WriteLine($"{date:yyyy-MM-dd} 没有采集数据。先运行 FocusTrace.Cli capture 采集一段时间。");
             return 0;
         }
 
@@ -506,6 +522,7 @@ internal static class Program
 
     private static int Prune(string databasePath, int days)
     {
+        if (days < 1) throw new ArgumentException("--days 必须是正整数。");
         using var store = new FocusLedgerStore(databasePath);
         store.Initialize();
 
@@ -522,7 +539,7 @@ internal static class Program
     {
         if (string.IsNullOrWhiteSpace(file) || !File.Exists(file))
         {
-            Console.WriteLine("用法：focusledger import --file X.csv");
+            Console.WriteLine("用法：FocusTrace.Cli import --file X.csv");
             return 1;
         }
 
@@ -568,7 +585,7 @@ internal static class Program
         if (claims.Count == 0)
         {
             Console.WriteLine($"{date:yyyy-MM-dd} 还没有导入过计时器记录。");
-            Console.WriteLine("先运行：focusledger import --file 你的导出.csv");
+            Console.WriteLine("先运行：FocusTrace.Cli import --file 你的导出.csv");
             return 0;
         }
 

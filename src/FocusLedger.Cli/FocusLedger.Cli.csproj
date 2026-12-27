@@ -7,7 +7,7 @@
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
     <RootNamespace>FocusLedger.Cli</RootNamespace>
-    <AssemblyName>focusledger</AssemblyName>
+    <AssemblyName>FocusTrace.Cli</AssemblyName>
   </PropertyGroup>
 
   <ItemGroup>

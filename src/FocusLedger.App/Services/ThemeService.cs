@@ -9,7 +9,8 @@ public enum AppTheme
 {
     Dark,
     Light,
-    Midnight
+    Midnight,
+    Sand
 }
 
 /// <summary>
@@ -23,7 +24,7 @@ public static class ThemeService
     public static AppTheme CurrentTheme { get; private set; } = AppTheme.Dark;
 
     public static AppTheme Parse(string? value) =>
-        Enum.TryParse<AppTheme>(value, ignoreCase: true, out var theme) ? theme : AppTheme.Dark;
+        Enum.TryParse<AppTheme>(value, ignoreCase: true, out var theme) && Enum.IsDefined(theme) ? theme : AppTheme.Light;
 
     public static void Apply(AppTheme theme, string? accentHex)
     {
@@ -35,7 +36,7 @@ public static class ThemeService
 
         CurrentTheme = theme;
 
-        var uri = new Uri($"/FocusLedger;component/Themes/Palette.{theme}.xaml", UriKind.Relative);
+        var uri = new Uri($"/FocusTrace;component/Themes/Palette.{theme}.xaml", UriKind.Relative);
         var palette = (ResourceDictionary)System.Windows.Application.LoadComponent(uri);
 
         var merged = app.Resources.MergedDictionaries;
@@ -58,7 +59,7 @@ public static class ThemeService
 
         if (app.MainWindow is { } window)
         {
-            ApplyTitleBar(window, theme != AppTheme.Light);
+            ApplyTitleBar(window, theme is AppTheme.Dark or AppTheme.Midnight);
         }
     }
 

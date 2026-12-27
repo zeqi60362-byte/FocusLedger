@@ -55,16 +55,7 @@ public static class ManualFocusOverlay
                     result.Add(segment with { EndUtcMs = from });
                 }
 
-                result.Add(segment with
-                {
-                    StartUtcMs = from,
-                    EndUtcMs = to,
-                    State = ActivityState.ActiveFocus,
-                    Weight = 1.0,
-                    WeightLow = 0.95,
-                    WeightHigh = 1.0,
-                    RuleId = RuleId
-                });
+                result.Add(Declared(segment, from, to));
 
                 cursor = to;
             }
@@ -77,4 +68,91 @@ public static class ManualFocusOverlay
 
         return result;
     }
+
+    /// <summary>
+    /// 生成本地自然日内的时间线。手记可以跨越采集空档，空档部分没有对应的应用或窗口。
+    /// 在自动片段和空档之间共用一个只前进的游标，避免重叠、跨日或重复声明被重复计时。
+    /// </summary>
+    public static IReadOnlyList<Segment> ApplyWithGaps(
+        IReadOnlyList<Segment> segments, IReadOnlyList<ManualSpan> spans,
+        DateOnly date, TimeZoneInfo? timeZone = null)
+    {
+        ArgumentNullException.ThrowIfNull(segments);
+        ArgumentNullException.ThrowIfNull(spans);
+
+        var (start, end) = DailyAggregator.DayRangeUtc(date, timeZone ?? TimeZoneInfo.Local);
+        var manual = spans.Where(s => s.StartUtcMs < end && s.EndUtcMs > start && s.StartUtcMs < s.EndUtcMs)
+            .OrderBy(s => s.StartUtcMs).ToArray();
+        var result = new List<Segment>(segments.Count + manual.Length);
+        long cursor = start;
+        int index = 0;
+
+        // 每次处理一个自动片段或它前面的空档。手记若跨过分界点，留到下一段继续处理。
+        void AppendUntil(long limit, Segment? source)
+        {
+            while (index < manual.Length && manual[index].StartUtcMs < limit)
+            {
+                var span = manual[index];
+                if (span.EndUtcMs <= cursor)
+                {
+                    index++;
+                    continue;
+                }
+
+                long from = Math.Max(cursor, span.StartUtcMs);
+                if (source is not null && cursor < from)
+                {
+                    result.Add(source with { StartUtcMs = cursor, EndUtcMs = from });
+                }
+
+                cursor = Math.Min(limit, span.EndUtcMs);
+                result.Add(Declared(source, from, cursor));
+                if (cursor == limit)
+                {
+                    return;
+                }
+
+                index++;
+            }
+
+            if (source is not null && cursor < limit)
+            {
+                result.Add(source with { StartUtcMs = cursor, EndUtcMs = limit });
+            }
+
+            cursor = limit;
+        }
+
+        foreach (var segment in segments.OrderBy(s => s.StartUtcMs))
+        {
+            if (segment.StartUtcMs >= end)
+            {
+                break;
+            }
+
+            if (segment.EndUtcMs <= cursor || segment.EndUtcMs <= segment.StartUtcMs)
+            {
+                continue;
+            }
+
+            if (cursor < segment.StartUtcMs)
+            {
+                AppendUntil(segment.StartUtcMs, null);
+            }
+
+            AppendUntil(Math.Min(end, segment.EndUtcMs), segment);
+        }
+
+        if (cursor < end)
+        {
+            AppendUntil(end, null);
+        }
+
+        return result;
+    }
+
+    private static Segment Declared(Segment? source, long from, long to) =>
+        new(from, to, source?.App ?? string.Empty, source?.Title ?? string.Empty,
+            source?.AppClass ?? AppClass.Other, ActivityState.ActiveFocus, 1.0, 0.95, 1.0, RuleId);
+
 }

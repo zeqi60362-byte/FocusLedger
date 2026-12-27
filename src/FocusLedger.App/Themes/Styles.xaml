@@ -34,7 +34,7 @@
     <Style x:Key="PageTitle" TargetType="TextBlock">
         <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
         <Setter Property="Foreground" Value="{DynamicResource Text}" />
-        <Setter Property="FontSize" Value="18" />
+        <Setter Property="FontSize" Value="24" />
         <Setter Property="FontWeight" Value="Bold" />
     </Style>
 
@@ -43,7 +43,7 @@
         <Setter Property="Background" Value="{DynamicResource Surface}" />
         <Setter Property="BorderBrush" Value="{DynamicResource Border}" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="CornerRadius" Value="18" />
+        <Setter Property="CornerRadius" Value="15" />
         <Setter Property="Padding" Value="18" />
     </Style>
 
@@ -58,7 +58,7 @@
         <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
         <Setter Property="FontSize" Value="12.5" />
         <Setter Property="Cursor" Value="Hand" />
-        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
@@ -66,7 +66,7 @@
                             Background="{TemplateBinding Background}"
                             BorderBrush="{TemplateBinding BorderBrush}"
                             BorderThickness="{TemplateBinding BorderThickness}"
-                            CornerRadius="18"
+                            CornerRadius="9"
                             Padding="{TemplateBinding Padding}">
                         <!-- 用 TextBlock 而不是 ContentPresenter：隐式 TextBlock 样式里有 Foreground，
                              会盖掉按钮自己的前景色（选中态变深底后就成了黑底黑字）。 -->
@@ -78,11 +78,11 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SurfaceAlt}" />
+                            <Setter TargetName="Bd" Property="Opacity" Value="0.84" />
                             <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource TextDim}" />
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True">
-                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Border}" />
+                            <Setter TargetName="Bd" Property="Opacity" Value="0.70" />
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Opacity" Value="0.4" />
@@ -95,9 +95,9 @@
 
     <!-- 主按钮单独模板：悬停时只降低不透明度，避免背景被换成浅色后文字看不清 -->
     <Style x:Key="PrimaryButton" TargetType="Button" BasedOn="{StaticResource GhostButton}">
-        <Setter Property="Background" Value="#2B2B2B" />
-        <Setter Property="BorderBrush" Value="#2B2B2B" />
-        <Setter Property="Foreground" Value="#F2F2F0" />
+        <Setter Property="Background" Value="{DynamicResource Accent}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Accent}" />
+        <Setter Property="Foreground" Value="{DynamicResource OnAccent}" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Padding" Value="18,6" />
         <Setter Property="Template">
@@ -107,7 +107,7 @@
                             Background="{TemplateBinding Background}"
                             BorderBrush="{TemplateBinding BorderBrush}"
                             BorderThickness="{TemplateBinding BorderThickness}"
-                            CornerRadius="18"
+                            CornerRadius="9"
                             Padding="{TemplateBinding Padding}">
                         <TextBlock Text="{TemplateBinding Content}"
                                    Foreground="{TemplateBinding Foreground}"
@@ -136,16 +136,16 @@
         <Setter Property="Foreground" Value="{DynamicResource TextDim}" />
         <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
         <Setter Property="FontSize" Value="14" />
-        <Setter Property="Padding" Value="16,9" />
-        <Setter Property="Margin" Value="0,2" />
+        <Setter Property="Padding" Value="14,12" />
+        <Setter Property="Margin" Value="0,3" />
         <Setter Property="Cursor" Value="Hand" />
-        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ListBoxItem">
                     <Grid>
-                        <Border x:Name="Bd" CornerRadius="14" Background="Transparent" Padding="{TemplateBinding Padding}">
-                            <ContentPresenter x:Name="Cp" Opacity="0.62" />
+                        <Border x:Name="Bd" CornerRadius="10" Background="Transparent" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter x:Name="Cp" Opacity="0.86" />
                         </Border>
                         <Border x:Name="Bar" Width="3" Height="16" CornerRadius="2" Margin="6,0,0,0"
                                 HorizontalAlignment="Left" VerticalAlignment="Center"
@@ -157,9 +157,9 @@
                             <Setter TargetName="Cp" Property="Opacity" Value="0.9" />
                         </Trigger>
                         <Trigger Property="IsSelected" Value="True">
-                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SurfaceAlt}" />
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource AccentSoft}" />
                             <Setter TargetName="Cp" Property="Opacity" Value="1" />
-                            <Setter TargetName="Bar" Property="Visibility" Value="Visible" />
+                            <Setter Property="Foreground" Value="{DynamicResource Accent}" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -180,7 +180,7 @@
         <Setter Property="FontSize" Value="13" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
         <Setter Property="Cursor" Value="Hand" />
-        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="CheckBox">
@@ -190,7 +190,7 @@
                                 BorderBrush="{DynamicResource Border}" BorderThickness="1"
                                 VerticalAlignment="Center">
                             <Path x:Name="Mark" Data="M5,10 L8.5,13.5 L15,6.5"
-                                  Stroke="{DynamicResource Bg}" StrokeThickness="2"
+                                  Stroke="{DynamicResource OnAccent}" StrokeThickness="2"
                                   StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
                                   Visibility="Collapsed" />
                         </Border>
@@ -226,7 +226,7 @@
         <Setter Property="SelectionBrush" Value="{DynamicResource TextDim}" />
         <Setter Property="SelectionOpacity" Value="0.45" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
-        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="TextBox">
@@ -235,7 +235,7 @@
                             BorderBrush="{TemplateBinding BorderBrush}"
                             BorderThickness="{TemplateBinding BorderThickness}"
                             CornerRadius="12"
-                            Padding="{TemplateBinding Padding}">
+                            Padding="0">
                         <ScrollViewer x:Name="PART_ContentHost" Focusable="False"
                                       VerticalAlignment="Center"
                                       HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden" />
@@ -245,7 +245,7 @@
                             <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource TextDim}" />
                         </Trigger>
                         <Trigger Property="IsKeyboardFocused" Value="True">
-                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource Text}" />
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource Accent}" />
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Opacity" Value="0.5" />
@@ -276,17 +276,15 @@
         </Setter>
     </Style>
 
-    <!-- ========== 滚动条：只保留滚动能力，不画出来 ==========
-         宽度给 0，万一某处 ScrollViewer 还是 Auto，右侧也不会冒出灰条；
-         滚轮、PageUp/PageDown、触摸板都照常工作。要重新显示时把 Width 改回 8。 -->
+    <!-- 滚动条 -->
     <Style TargetType="ScrollBar">
-        <Setter Property="Width" Value="0" />
+        <Setter Property="Width" Value="8" />
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ScrollBar">
                     <Grid Background="Transparent">
-                        <Track x:Name="PART_Track" IsDirectionReversed="True">
+                        <Track x:Name="PART_Track" Orientation="{TemplateBinding Orientation}" IsDirectionReversed="True">
                             <Track.Thumb>
                                 <Thumb>
                                     <Thumb.Template>
@@ -385,4 +383,32 @@
         </Setter>
     </Style>
 
+        <ControlTemplate x:Key="VolumeBar" TargetType="RepeatButton">
+            <Grid Background="Transparent">
+                <Border Background="{TemplateBinding Background}" Height="4" CornerRadius="2" />
+            </Grid>
+        </ControlTemplate>
+        <ControlTemplate x:Key="VolumeSlider" TargetType="Slider">
+            <Grid Background="Transparent" Height="24">
+                <Track x:Name="PART_Track" VerticalAlignment="Center" Height="22">
+                    <Track.DecreaseRepeatButton>
+                        <RepeatButton Template="{StaticResource VolumeBar}" Background="{DynamicResource Accent}"
+                                      Focusable="False" Command="Slider.DecreaseLarge" />
+                    </Track.DecreaseRepeatButton>
+                    <Track.Thumb>
+                        <Thumb Width="13" Height="13">
+                            <Thumb.Template>
+                                <ControlTemplate TargetType="Thumb">
+                                    <Ellipse Fill="{DynamicResource Accent}" />
+                                </ControlTemplate>
+                            </Thumb.Template>
+                        </Thumb>
+                    </Track.Thumb>
+                    <Track.IncreaseRepeatButton>
+                        <RepeatButton Template="{StaticResource VolumeBar}" Background="{DynamicResource TrackBg}"
+                                      Focusable="False" Command="Slider.IncreaseLarge" />
+                    </Track.IncreaseRepeatButton>
+                </Track>
+            </Grid>
+        </ControlTemplate>
 </ResourceDictionary>

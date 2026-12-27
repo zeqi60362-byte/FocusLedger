@@ -1,79 +1,51 @@
 ﻿<#
 .SYNOPSIS
-    FocusLedger 备份：生成 git bundle 并复制到移动硬盘。
-
+    仅打包专注实录的源码、工程、测试与内置资源。
 .DESCRIPTION
-    git bundle 是一个单文件，包含完整提交历史（几百 KB），可以随时 clone 回来：
-        git clone FocusLedger-2026-11-03.bundle D:\恢复目录
-
-    本脚本做三件事：
-      1. 在 dist\backup\ 生成带日期的 bundle
-      2. 如果移动硬盘在线（默认 G:\000_开发软件\FocusLedger-backup），复制一份过去
-      3. 打印 SHA256，两边比对
-
-.PARAMETER Destination
-    移动硬盘上的备份目录，默认 G:\000_开发软件\FocusLedger-backup
-
-.EXAMPLE
-    powershell -ExecutionPolicy Bypass -File .\tools\backup.ps1
-    powershell -ExecutionPolicy Bypass -File .\tools\backup.ps1 -Destination "H:\backup"
+    在源码树的 artifacts\backup 生成独立 ZIP。不会读取版本历史、设置、
+    使用记录、截图或本地音乐。新增源代码文件时请同步更新 backup-files.txt。
 #>
 [CmdletBinding()]
-param(
-    [string]$Destination = 'G:\000_开发软件\FocusLedger-backup'
-)
+param()
 
 $ErrorActionPreference = 'Stop'
-
 $repo = Split-Path -Parent $PSScriptRoot
-$local = Join-Path $repo 'dist\backup'
-New-Item -ItemType Directory -Force -Path $local | Out-Null
+$manifest = Join-Path $PSScriptRoot 'backup-files.txt'
+$files = @(Get-Content -LiteralPath $manifest -Encoding UTF8)
 
-$name = "FocusLedger-$(Get-Date -Format 'yyyy-MM-dd').bundle"
-$bundle = Join-Path $local $name
+# 按清单逐个核对路径，不递归收集临时文件或沿目录链接读取其他位置。
+foreach ($relative in $files) {
+    if ($relative -notmatch '^(?:FocusLedger\.sln|LICENSE|(?:src|tests|tools)\\[\w.\\-]+\.(?:cs|xaml|csproj|ps1)|tools\\backup-files\.txt|src\\FocusLedger\.App\\Assets\\app\.ico)$' -or
+        $relative -match '(^|\\)(?:\.{1,2}|bin|obj|本地数据|artifacts|dist)(?:\\|$)') {
+        throw "不支持的备份条目 $relative"
+    }
+    $path = $repo
+    foreach ($component in $relative.Split('\')) {
+        $path = Join-Path $path $component
+        $item = Get-Item -LiteralPath $path -Force
+        if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "跳过外部链接 $relative，请核对清单。" }
+    }
+    if ($item.PSIsContainer) { throw "清单应仅包含文件 $relative" }
+}
 
-Push-Location $repo
+Add-Type -AssemblyName System.IO.Compression,System.IO.Compression.FileSystem
+$local = $repo
+foreach ($dir in 'artifacts','backup') {
+    $local = Join-Path $local $dir
+    if (-not (Test-Path -LiteralPath $local)) { [void][IO.Directory]::CreateDirectory($local) }
+    if ((Get-Item -LiteralPath $local -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) {
+        throw '备份目录不能是链接。'
+    }
+}
+$output = Join-Path $local ('FocusTrace-source-' + (Get-Date -Format 'yyyyMMdd-HHmmss-fff') + '.zip')
+$zip = [IO.Compression.ZipFile]::Open($output, [IO.Compression.ZipArchiveMode]::Create)
 try {
-    & git bundle create $bundle --all | Out-Null
-    if ($LASTEXITCODE -ne 0) {
-        throw "git bundle 失败（退出码 $LASTEXITCODE）"
+    foreach ($relative in $files) {
+        $path = Join-Path $repo $relative
+        [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $path, $relative.Replace('\','/'))
     }
 }
-finally {
-    Pop-Location
-}
+finally { $zip.Dispose() }
 
-Write-Host "本机: $bundle"
-Write-Host ("大小: {0:N0} KB" -f ((Get-Item $bundle).Length / 1KB))
-
-# 复制到移动硬盘（不在线就跳过，不算失败）
-$copied = $false
-if (Test-Path (Split-Path -Parent $Destination)) {
-    New-Item -ItemType Directory -Force -Path $Destination | Out-Null
-    $target = Join-Path $Destination $name
-    Copy-Item $bundle $target -Force
-    $copied = $true
-    Write-Host "移动硬盘: $target"
-}
-else {
-    Write-Host "移动硬盘未接入（$Destination），只做了本机备份。" -ForegroundColor Yellow
-}
-
-# 校验
-$h1 = (Get-FileHash $bundle -Algorithm SHA256).Hash
-Write-Host "SHA256: $h1"
-
-if ($copied) {
-    $h2 = (Get-FileHash (Join-Path $Destination $name) -Algorithm SHA256).Hash
-    if ($h1 -eq $h2) {
-        Write-Host "两边一致，备份完成。" -ForegroundColor Green
-    }
-    else {
-        Write-Host "两边哈希不一致，请重新复制！" -ForegroundColor Red
-        exit 1
-    }
-}
-
-Write-Host ''
-Write-Host '恢复方法（需要时）:' -ForegroundColor DarkGray
-Write-Host "  git clone `"$bundle`" D:\恢复目录" -ForegroundColor DarkGray
+Write-Host "已保存 $($files.Count) 个项目文件到 $output"
+Write-Host ('SHA-256  ' + (Get-FileHash -LiteralPath $output -Algorithm SHA256).Hash)

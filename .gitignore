@@ -1,4 +1,4 @@
-﻿bin/
+bin/
 obj/
 dist/
 artifacts/
@@ -13,3 +13,27 @@ coverage*/
 *.log
 logs/
 *.tmp
+
+# Local installs, private records, exports and user-specific backups
+/应用/
+/本机交接/
+/开发/
+本地数据/
+导出/
+exports/
+backup/
+backups/
+*.db-*
+*.sqlite*
+*.sqlite3*
+*.csv
+*.log.*
+settings.json*
+*.bundle
+*.userprefs
+*.lnk
+*.zip
+*.bak
+*.bak[0-9]*
+docs/shots/
+src/FocusLedger.App/Audio/

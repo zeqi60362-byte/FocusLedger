@@ -1,10 +1,10 @@
 ﻿<#
 .SYNOPSIS
-    FocusLedger M0 信号探针
+    专注实录 · FocusTrace 信号探针
 
 .DESCRIPTION
     在写任何正式代码之前，先证明这台电脑能采到关键信号、且成本可接受。
-    只读、不落盘、不联网。运行期间不会记录任何按键内容或画面。
+    默认仅在控制台显示应用名和窗口标题。提供 OutFile 时会保存 CSV。
 
     采集：
       1. 前景窗口的进程名与窗口标题
@@ -25,7 +25,7 @@
     可选，把每个 tick 的结果写成 CSV。
 
 .EXAMPLE
-    powershell -ExecutionPolicy Bypass -File .\probe.ps1 -Seconds 60
+    .\tools\probe.ps1 -Seconds 60
 #>
 [CmdletBinding()]
 param(
@@ -214,7 +214,7 @@ $cpuStart = $proc.TotalProcessorTime
 $sw = [System.Diagnostics.Stopwatch]::StartNew()
 
 Write-Host ''
-Write-Host 'FocusLedger · M0 信号探针' -ForegroundColor Cyan
+Write-Host '专注实录 · FocusTrace 信号探针' -ForegroundColor Cyan
 Write-Host ("运行 {0}s，间隔 {1}ms。请在运行期间切换几个窗口、静止一会儿、再滚动页面。" -f $Seconds, $IntervalMs) -ForegroundColor DarkGray
 Write-Host ''
 

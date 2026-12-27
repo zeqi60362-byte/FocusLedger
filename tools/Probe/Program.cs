@@ -123,7 +123,7 @@ internal static class Program
 
         Console.OutputEncoding = Encoding.UTF8;
         Console.WriteLine();
-        Console.WriteLine("FocusLedger · M0.2 信号探针 (.NET)");
+        Console.WriteLine("专注实录 · FocusTrace 信号探针 (.NET)");
         Console.WriteLine($"运行 {seconds}s，间隔 {intervalMs}ms");
         Console.WriteLine($"Runtime: {Environment.Version}  OS: {Environment.OSVersion.Version}");
         Console.WriteLine();

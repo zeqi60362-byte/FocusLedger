@@ -154,7 +154,7 @@ UI 主题：`WPF-UI`（Fluent 风格）或纯手写样式。禁止引入重量�
 
 | 组件 | 状态 |
 |---|---|
-| .NET SDK | ✅ 8.0.427 @ `C:\Users\L\.dotnet`（用户级安装，无需管理员） |
+| .NET SDK | ✅ 8.0.427 @ `%USERPROFILE%\.dotnet`（用户级安装，无需管理员） |
 | .NET 运行时 | ✅ 8.0.8 @ `C:\Program Files\dotnet`（系统自带） |
 | WebView2 | ✅ 156.0.4314.58 |
 | Rust / MSVC | ❌ 未安装（不再需要） |
@@ -163,7 +163,7 @@ UI 主题：`WPF-UI`（Fluent 风格）或纯手写样式。禁止引入重量�
 
 ```
 C:\Program Files\dotnet   → 只有运行时，无 SDK，且在 PATH 中抢先
-C:\Users\L\.dotnet        → SDK 8.0.427
+%USERPROFILE%\.dotnet        → SDK 8.0.427
 ```
 
 `dotnet` 命令会命中前者，`dotnet build` 失败；`DOTNET_ROOT` 对 SDK 解析无效（已实测）。

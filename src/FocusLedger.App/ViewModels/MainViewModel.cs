@@ -6,7 +6,7 @@ using FocusLedger.App.Services;
 
 namespace FocusLedger.App.ViewModels;
 
-public sealed record NavEntry(string Title, string Hint, object ViewModel)
+public sealed record NavEntry(string Title, string Hint, object ViewModel, string Icon)
 {
     public override string ToString() => Title;
 }
@@ -59,11 +59,11 @@ public sealed partial class MainViewModel : ObservableObject
     private void BuildEntries(int selectedIndex)
     {
         Entries.Clear();
-        Entries.Add(new NavEntry(Loc.T("Nav_Today"), Loc.T("Nav_TodayHint"), _today));
-        Entries.Add(new NavEntry(Loc.T("Nav_Report"), Loc.T("Nav_ReportHint"), _report));
-        Entries.Add(new NavEntry(Loc.T("Nav_Plan"), Loc.T("Nav_PlanHint"), _calendar));
-        Entries.Add(new NavEntry(Loc.T("Nav_Rules"), Loc.T("Nav_RulesHint"), _rules));
-        Entries.Add(new NavEntry(Loc.T("Nav_Settings"), Loc.T("Nav_SettingsHint"), _settings));
+        Entries.Add(new NavEntry(Loc.T("Nav_Today"), Loc.T("Nav_TodayHint"), _today, "\uE80F"));
+        Entries.Add(new NavEntry(Loc.T("Nav_Report"), Loc.T("Nav_ReportHint"), _report, "\uE9D2"));
+        Entries.Add(new NavEntry(Loc.T("Nav_Plan"), Loc.T("Nav_PlanHint"), _calendar, "\uE787"));
+        Entries.Add(new NavEntry(Loc.T("Nav_Rules"), Loc.T("Nav_RulesHint"), _rules, "\uE9D5"));
+        Entries.Add(new NavEntry(Loc.T("Nav_Settings"), Loc.T("Nav_SettingsHint"), _settings, "\uE713"));
 
         Selected = Entries[Math.Clamp(selectedIndex, 0, Entries.Count - 1)];
     }
@@ -79,12 +79,20 @@ public sealed partial class MainViewModel : ObservableObject
     partial void OnSelectedChanged(NavEntry? value)
     {
         Current = value?.ViewModel;
+        _today.Showing = Current == _today;
 
+        if (value?.ViewModel != _settings) FocusAudio.StopPreview();
+        if (value?.ViewModel == _today) _today.Refresh();
+        if (value?.ViewModel == _settings) _settings.RefreshStorageInfo();
         if (value?.ViewModel is ReportViewModel report)
         {
             report.Load();
         }
     }
+
+    public event EventHandler? QuitRequested;
+    [CommunityToolkit.Mvvm.Input.RelayCommand]
+    private void Quit() => QuitRequested?.Invoke(this, EventArgs.Empty);
 
     public void ShowToday() => Selected = Entries[0];
 
@@ -98,11 +106,20 @@ public sealed partial class MainViewModel : ObservableObject
         StatusText = _recording.IsRecording ? Loc.T("Status_Recording") : Loc.T("Status_Paused");
     }
 
+    public TodayViewModel Today => _today;
+    public SettingsViewModel Settings => _settings;
+    public void OnRulesChanged()
+    {
+        _rules.Reload();
+        if (Current == _today) _today.Refresh();
+        if (Current == _report) _report.Load();
+    }
+
     public void RefreshAll()
     {
         UpdateStatus();
         _today.Refresh();
-        _report.Load();
+        if (Current == _report) _report.Load();
         _rules.Reload();
         _calendar.Reload();
         _settings.RefreshStorageInfo();

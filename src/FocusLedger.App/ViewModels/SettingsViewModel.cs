@@ -1,4 +1,4 @@
-﻿using System.Collections.ObjectModel;
+using System.Collections.ObjectModel;
 using System.IO;
 using System.Security.Cryptography;
 using System.Text;
@@ -13,94 +13,111 @@ using FocusLedger.Storage;
 namespace FocusLedger.App.ViewModels;
 
 
-public sealed partial class ProfileOption : ObservableObject
+public sealed partial class ProfileOption(string id, string glyph) : ObservableObject
 {
-    public ProfileOption(string id, string label)
+    public string Id { get; } = id;
+    public string Label => Loc.T("Profile_" + Id);
+    public string Example => Loc.T("Example_" + Id);
+    public string Glyph { get; } = glyph;
+    [ObservableProperty] private bool isSelected;
+    public void Translate()
     {
-        Id = id;
-        Label = label;
+        OnPropertyChanged(nameof(Label));
+        OnPropertyChanged(nameof(Example));
     }
+}
 
-    public string Id { get; }
-
-    public string Label { get; }
-
-    [ObservableProperty]
-    private bool isSelected;
+public sealed partial class ThemeChoice(string id, string canvas, string panel, string accent) : ObservableObject
+{
+    public string Id { get; } = id;
+    public string Label => Loc.T("Theme_" + Id);
+    public string CanvasColor { get; } = canvas;
+    public string CardColor { get; } = panel;
+    public string AccentColor { get; } = accent;
+    [ObservableProperty] private bool isSelected;
+    public void Translate() => OnPropertyChanged(nameof(Label));
 }
 
 public sealed partial class SettingsViewModel : ObservableObject
 {
+    public IReadOnlyList<ProfileOption> Profiles { get; } = [
+        new("general","\uE80F"), new("research","\uE82D"), new("design","\uE8D4"),
+        new("code","\uE943"), new("writing","\uE70F"), new("admin","\uE821"),
+        new("custom","\uE713")];
+    public IReadOnlyList<ThemeChoice> Themes { get; } = [
+        new("Light","#E1ECE7","#FFFFFF","#006D5D"), new("Sand","#F0E7D3","#FFFDF7","#954717"),
+        new("Dark","#111D1C","#243B38","#73DBBC"), new("Midnight","#11182B","#26375C","#9EBBFF")];
+
+    [ObservableProperty] private int section;
+    [ObservableProperty] private string profile = "general";
+    public string LanguageSwitch => IsEnglish ? "切换至中文" : "Switch to English";
+    public string RuleSummary => Loc.T("Profile_Result",_rules.EffectiveRules.Count(r=>r.Enabled),_rules.UserRules.Count(r=>r.Enabled));
+    public event EventHandler? RulesRequested;
+    [RelayCommand] private void OpenRules() => RulesRequested?.Invoke(this, EventArgs.Empty);
+    [RelayCommand] private void SwitchLanguage() => IsEnglish = !IsEnglish;
+    partial void OnSectionChanged(int value) { if (value != 1) FocusAudio.StopPreview(); }
+
     private void SyncSelection()
     {
-        foreach (var option in Profiles)
-        {
-            option.IsSelected = string.Equals(option.Id, Profile, StringComparison.OrdinalIgnoreCase);
-        }
+        var active = Profile.Split('+');
+        foreach (var option in Profiles) option.IsSelected = active.Contains(option.Id);
+        foreach (var theme in Themes) theme.IsSelected = theme.Id == CurrentTheme;
+        OnPropertyChanged(nameof(RuleSummary));
     }
-
-    public IReadOnlyList<ProfileOption> Profiles { get; } = RulePacks.All
-        .Select(p => new ProfileOption(p.Id, Loc.T("Profile_" + p.Id)))
-        .Concat(new[] { new ProfileOption("custom", Loc.T("Profile_custom")) })
-        .ToList();
-
-    [ObservableProperty]
-    private string musicFolder = string.Empty;
-
-    [RelayCommand]
-    private void PickMusicFolder()
-    {
-        using var dialog = new System.Windows.Forms.FolderBrowserDialog
-        {
-            Description = "选择背景音乐文件夹",
-            UseDescriptionForTitle = true,
-            SelectedPath = Directory.Exists(MusicFolder) ? MusicFolder : string.Empty
-        };
-
-        if (dialog.ShowDialog() != System.Windows.Forms.DialogResult.OK)
-        {
-            return;
-        }
-
-        MusicFolder = dialog.SelectedPath;
-        _settings.MusicFolder = MusicFolder;
-        _settings.Save();
-        FocusAudio.Folder = MusicFolder;
-        Status = Loc.T("Settings_MusicSaved");
-    }
-
-    [RelayCommand]
-    private void ClearMusicFolder()
-    {
-        MusicFolder = string.Empty;
-        _settings.MusicFolder = string.Empty;
-        _settings.Save();
-        FocusAudio.Folder = string.Empty;
-        Status = Loc.T("Settings_MusicSaved");
-    }
-
-    [ObservableProperty]
-    private string profile = "general";
 
     [RelayCommand]
     private void SetProfile(string? id)
     {
-        if (string.IsNullOrWhiteSpace(id))
+        if (id is null || !Profiles.Any(option=>option.Id==id)) return;
+        if (id is "custom" or "general") Profile = id;
+        else
         {
-            return;
+            var active = Profile.Split('+').Where(p=>p is not ("general" or "custom")).ToHashSet();
+            if (!active.Add(id)) active.Remove(id);
+            Profile = RulePacks.Normalize(string.Join("+",active));
         }
-
-        Profile = id == "custom" ? "custom" : RulePacks.Normalize(id);
-        foreach (var option in Profiles)
-        {
-            option.IsSelected = string.Equals(option.Id, Profile, StringComparison.OrdinalIgnoreCase);
-        }
-
         _settings.Profile = Profile;
         _settings.Save();
         _rules.SetProfile(Profile);
+        SyncSelection();
         Status = Loc.T("Settings_ProfileSaved");
     }
+
+    public IReadOnlyList<MusicOption> Sounds => FocusAudio.Options;
+    public string MusicMode { get => FocusAudio.Mode; set => FocusAudio.Mode = value; }
+    public double MusicVolume { get => FocusAudio.Volume; set => FocusAudio.Volume = value; }
+    public string MusicFolder => string.IsNullOrEmpty(FocusAudio.Folder) ? Loc.T("Music_NoFolder") : FocusAudio.Folder;
+    public string AudioStatus => FocusAudio.Status;
+    public string PreviewText => Loc.T(FocusAudio.IsPreviewing ? "Music_Stop" : "Music_Preview");
+    public bool CanPreview => !FocusAudio.IsSession && MusicMode != "none";
+    private void SyncSound()
+    {
+        foreach (var prop in new[]{nameof(MusicMode),nameof(MusicVolume),nameof(MusicFolder),nameof(PreviewText),nameof(CanPreview),nameof(AudioStatus)})
+            OnPropertyChanged(prop);
+    }
+    [RelayCommand]
+    private void Preview()
+    {
+        if (FocusAudio.IsPreviewing) FocusAudio.StopPreview();
+        else if (CanPreview) FocusAudio.Preview(MusicMode);
+    }
+    [RelayCommand]
+    private void PickSong() => FocusAudio.ChooseTrack();
+    [RelayCommand]
+    private void PickMusicFolder()
+    {
+        var picker = new Microsoft.Win32.OpenFolderDialog { Title = Loc.T("Settings_MusicPick") };
+        if (picker.ShowDialog() != true) return;
+        FocusAudio.Folder = picker.FolderName;
+        MusicMode = "folder";
+    }
+    [RelayCommand]
+    private void ClearMusicFolder()
+    {
+        if (MusicMode == "folder") MusicMode = "none";
+        FocusAudio.Folder = "";
+    }
+
     private readonly AppSettings _settings;
     private readonly FocusLedgerStore _store;
     private readonly RecordingService _recording;
@@ -112,6 +129,16 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     [ObservableProperty]
     private int retentionDays;
+
+    [ObservableProperty]
+    private bool retentionEnabled;
+
+    partial void OnRetentionEnabledChanged(bool value)
+    {
+        if (!_initialized) return;
+        _settings.RetentionEnabled = value;
+        _settings.Save();
+    }
 
     [ObservableProperty]
     private string newExclusion = string.Empty;
@@ -151,14 +178,17 @@ public sealed partial class SettingsViewModel : ObservableObject
         _recording = recording;
         _rules = rules;
 
-        MusicFolder = settings.MusicFolder ?? string.Empty;
+        FocusAudio.TrackChanged += (_, _) => SyncSound();
+        _rules.Changed += (_, _) => OnPropertyChanged(nameof(RuleSummary));
         Profile = RulePacks.Normalize(_settings.Profile);
         SyncSelection();
 
         StartWithWindows = AutoStart.IsEnabled();
-        RetentionDays = settings.RetentionDays;
+        RetentionDays = settings.RetentionDays is > 0 and <= 36500 ? settings.RetentionDays : 14;
+        RetentionEnabled = settings.RetentionEnabled;
         IsEnglish = string.Equals(settings.Language, "en", StringComparison.OrdinalIgnoreCase);
-        CurrentTheme = settings.Theme;
+        CurrentTheme = ThemeService.Parse(settings.Theme).ToString();
+        SyncSelection();
         HolidayRegion = string.IsNullOrWhiteSpace(settings.HolidayRegion)
             ? Holidays.DefaultRegion
             : settings.HolidayRegion;
@@ -180,9 +210,18 @@ public sealed partial class SettingsViewModel : ObservableObject
         }
 
         AutoStart.Set(value);
-        _settings.AutoStart = value;
+        bool enabled = AutoStart.IsEnabled();
+        if (enabled != value)
+        {
+            _initialized = false;
+            StartWithWindows = enabled;
+            _initialized = true;
+            Status = Loc.T("Settings_AutoStartError");
+            return;
+        }
+        _settings.AutoStart = enabled;
         _settings.Save();
-        Status = Loc.T(value ? "Settings_AutoStartOn" : "Settings_AutoStartOff");
+        Status = Loc.T(enabled ? "Settings_AutoStartOn" : "Settings_AutoStartOff");
     }
 
     partial void OnRetentionDaysChanged(int value)
@@ -192,9 +231,9 @@ public sealed partial class SettingsViewModel : ObservableObject
             return;
         }
 
-        if (value < 1)
+        if (value is < 1 or > 36500)
         {
-            RetentionDays = 1;
+            RetentionDays = _settings.RetentionDays;
             return;
         }
 
@@ -214,6 +253,12 @@ public sealed partial class SettingsViewModel : ObservableObject
         _settings.Save();
 
         RefreshStorageInfo();
+        foreach(var profile in Profiles) profile.Translate();
+        foreach(var t in Themes) t.Translate();
+        OnPropertyChanged(nameof(LanguageSwitch));
+        OnPropertyChanged(nameof(RuleSummary));
+        SyncSound();
+        Status = HolidayStatus = "";
         LanguageChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -225,7 +270,9 @@ public sealed partial class SettingsViewModel : ObservableObject
             return;
         }
 
+        if (CurrentTheme == name) return;
         CurrentTheme = name;
+        SyncSelection();
         _settings.Theme = name;
         _settings.Save();
         ThemeService.Apply(ThemeService.Parse(name), null);
@@ -252,7 +299,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     [RelayCommand]
     private void RemoveExclusion(string? app)
     {
-        if (app is null)
+        if (app is null || app.Equals("FocusTrace.exe", StringComparison.OrdinalIgnoreCase))
         {
             return;
         }
@@ -359,6 +406,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         var (start, end) = DailyAggregator.DayRangeUtc(date, TimeZoneInfo.Local);
         var segments = new SegmentBuilder(_rules.Current).Build(_store.LoadSamples(start, end));
 
+        segments = ManualFocusOverlay.ApplyWithGaps(segments, _recording.ManualSpans(date), date);
         if (segments.Count == 0)
         {
             Status = Loc.T("Settings_ExportEmpty");
@@ -379,8 +427,9 @@ public sealed partial class SettingsViewModel : ObservableObject
 
         try
         {
-            string desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
-            string path = Path.Combine(desktop, $"FocusLedger-{date:yyyyMMdd}.csv");
+            string desktop = Path.Combine(AppSettings.Directory, "导出");
+            Directory.CreateDirectory(desktop);
+            string path = Path.Combine(desktop, $"FocusTrace-{date:yyyyMMdd}-{DateTime.Now:HHmmssfff}.csv");
             File.WriteAllText(path, builder.ToString(), new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
             Status = Loc.T("Settings_Exported", path);
         }
@@ -391,11 +440,11 @@ public sealed partial class SettingsViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void DeleteAll()
+    private async Task DeleteAllAsync()
     {
         var result = System.Windows.MessageBox.Show(
             Loc.T("Settings_DeleteConfirm"),
-            "FocusLedger",
+            Loc.T("App_Name"),
             System.Windows.MessageBoxButton.YesNo,
             System.Windows.MessageBoxImage.Warning,
             System.Windows.MessageBoxResult.No);
@@ -405,6 +454,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             return;
         }
 
+        if (_recording.IsRecording) await _recording.ToggleAsync();
         _store.DeleteAll();
         _recording.ReloadToday();
         RefreshStorageInfo();

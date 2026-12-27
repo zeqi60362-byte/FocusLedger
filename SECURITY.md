@@ -1,84 +1,29 @@
-# 安全策略
+# 专注实录 · FocusTrace 安全问题报告
 
-本文件说明如何向 FocusLedger 报告安全问题，以及本项目对响应时间和支持范围的承诺。
+[English](#english) · [隐私说明](PRIVACY.md) · [项目介绍](README.md)
 
-## 支持版本
+如果你发现应用意外传输数据、暂停后仍写入新的自动样本、权限异常，或下载的程序疑似遭到篡改，请优先通过私密渠道报告。先暂停记录，从托盘退出可疑程序，保留文件来源和版本信息。
 
-| 版本 | 是否接受安全报告 |
-|---|---|
-| 最新发布版 | 是 |
-| `main` 分支最新提交 | 是 |
-| 更早版本 | 否；请先在最新版上复现 |
+## 选择报告渠道
 
-当前项目尚未发布签名安装包；源码构建与后续发布版均按上表处理。
+- 如果 GitHub 仓库的 **Security** 页面显示 **Report a vulnerability**，请使用该入口私下提交。
+- 如果没有该入口，请查阅仓库维护者公开列出的私密联系方式。暂时找不到时，可在允许公开提问的地方只询问如何私下联系。请勿公开漏洞细节、复现材料或个人信息。
+- 界面、翻译和分类问题可以通过仓库开放的普通反馈渠道提出。若安全软件拦截了应用，先核实来源。可疑文件和未经检查的日志请勿上传到公开讨论。
 
-## 如何报告
+## 报告内容
 
-**首选：GitHub Security Advisories。** 在仓库页进入 **Security** → **Report a vulnerability**。
-该通道私密，只有维护者可见。
+建议注明应用版本或提交号、Windows 版本、下载或构建方式、简要复现步骤、预期和实际行为，以及可能受影响的数据范围。请尽量使用模拟数据，且仅在自己有权使用的设备上验证。
 
-**备用邮箱**：`security@example.com`
-（**占位地址，发布前必须替换为真实邮箱**；在替换前请只用 GitHub 私密通道。）
+**请勿附上真实的 `本地数据/`、数据库、`settings.json` 或完整日志。** 如需截图或日志片段，请先移除用户名、路径、窗口和媒体标题、任务名称以及其他可识别信息。
 
-请不要为安全漏洞开公开 issue，也不要在修复发布前公开利用细节。
+## English
 
-报告里请尽量包含：
+Use a private channel for unexpected data transfers, new tracking samples recorded while paused, permission issues or suspected tampering. Pause tracking, quit the affected app from the tray and note the version and download source.
 
-- 受影响的版本或 commit；
-- Windows 版本与 .NET 运行时版本；
-- 复现步骤、预期结果与实际结果；
-- 影响判断（能读到什么、能改什么、是否需要本机权限）；
-- 必要的日志或截图，**先去掉窗口标题、用户名、数据库内容等个人信息**。
+- If the repository offers **Security → Report a vulnerability**, submit your report there.
+- Otherwise, check the maintainer’s published contact options for a private channel. If none is available, ask only how to make private contact. Keep vulnerability details, reproduction materials and personal data out of public discussions.
+- For routine UI, translation or classification issues, use an available public feedback channel. If security software blocks a download, verify its source before running it.
 
-## 响应时限
+Include the app version or commit, Windows version, build or download source, short reproduction steps, expected and observed behavior, and potential impact. Use synthetic data on systems you are authorized to test.
 
-| 阶段 | 承诺 |
-|---|---|
-| 确认收到 | 72 小时内 |
-| 初步评估（是否受影响、严重程度、修复计划） | 7 天内 |
-| 修复与协调披露 | 按严重程度排期；默认在报告后 90 天内披露，双方可协商提前或延后 |
-
-项目由个人维护，以上为尽力履行的承诺，不是商业 SLA。修复发布后会在 CHANGELOG 与
-Security Advisory 中说明影响范围；不会公开报告者身份，除非报告者同意。
-
-## 不收集任何遥测
-
-**FocusLedger 不收集任何遥测数据。**
-
-- 没有使用统计、设备指纹、账号体系或广告标识；
-- 没有崩溃上报、错误上报、使用行为日志上传；
-- 应用进程内没有出站网络代码，也不检查更新（ADR-010）；
-- 漏洞报告中的数据由报告者主动提供，项目不会自动回传。
-
-因此不存在「遥测数据被泄露」这一类问题。若你观察到应用进程发起任何外部连接，
-请按安全漏洞上报——这直接违反项目的硬约束。
-
-## 范围
-
-**在范围内**
-
-- 绕过「应用层零网络」约束的任何网络行为；
-- 采集数据、数据库文件或窗口标题的未授权读取 / 外传；
-- 低级键鼠钩子导致的权限提升、崩溃或系统级副作用；
-- 安装包、更新通道或构建产物的篡改（发布后）；
-- 第三方依赖中的已知漏洞对本项目的影响。
-
-**不在范围内**
-
-- 判定准确率、状态误判、统计口径——这些是产品问题，请开普通 issue；
-- 缺少功能、界面问题、文档笔误；
-- 杀毒软件误报——请附杀软名称、版本与报毒名开 issue，不要当作漏洞；
-- 需要管理员权限、物理接触或社会工程学才能完成的攻击；
-- 已停止支持的 Windows 版本上的问题。
-
-## 安全港
-
-对善意的安全研究，本项目不追究法律责任，也不会因为报告而封禁账号。前提是：
-
-- 只测试你自己的数据与本机环境，不访问他人的数据；
-- 不破坏数据、不植入后门、不进行拒绝服务测试；
-- 给项目 90 天修复期，修复发布前不公开细节。
-
-## 漏洞奖励
-
-本项目没有漏洞赏金。修复发布后会在 CHANGELOG 中致谢，除非报告者要求匿名。
+**Keep personal databases, `本地数据/`, `settings.json` and full logs private.** Redact usernames, paths, window and media titles, task names and any other identifying information from excerpts and screenshots. See the [privacy notice](PRIVACY.md#english).

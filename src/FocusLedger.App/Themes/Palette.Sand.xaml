@@ -1,0 +1,29 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <FontFamily x:Key="UiFont">Segoe UI, Noto Sans SC, Microsoft YaHei UI, Microsoft YaHei</FontFamily>
+    <SolidColorBrush x:Key="Bg" Color="#F7F2E8"/>
+    <SolidColorBrush x:Key="Surface" Color="#FFFDF7"/>
+    <SolidColorBrush x:Key="SurfaceAlt" Color="#F7F1E4"/>
+    <SolidColorBrush x:Key="Border" Color="#E4DAC5"/>
+    <SolidColorBrush x:Key="Text" Color="#382D22"/>
+    <SolidColorBrush x:Key="TextDim" Color="#74644F"/>
+    <SolidColorBrush x:Key="Accent" Color="#954717"/>
+    <SolidColorBrush x:Key="AccentSoft" Color="#F8E6D2"/>
+    <SolidColorBrush x:Key="OnAccent" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="Danger" Color="#AC3827"/>
+    <SolidColorBrush x:Key="StateActive" Color="#377863"/>
+    <SolidColorBrush x:Key="StateSilent" Color="#4873A5"/>
+    <SolidColorBrush x:Key="StateOffTask" Color="#C3532A"/>
+    <SolidColorBrush x:Key="StateIdle" Color="#95887A"/>
+    <SolidColorBrush x:Key="StatePassive" Color="#807366"/>
+    <SolidColorBrush x:Key="StateLocked" Color="#DCD3C6"/>
+    <SolidColorBrush x:Key="StateAmbiguous" Color="#746657"/>
+    <SolidColorBrush x:Key="TrackBg" Color="#EFE6D7"/>
+    <SolidColorBrush x:Key="ScrollThumb" Color="#DACAB4"/>
+    <SolidColorBrush x:Key="TimelineBg" Color="#F9F5EB"/>
+    <SolidColorBrush x:Key="TimelineGrid" Color="#24301808"/>
+    <SolidColorBrush x:Key="TimelineLabel" Color="#72624F"/>
+    <SolidColorBrush x:Key="HolidayBg" Color="#F9E7DC"/>
+    <SolidColorBrush x:Key="OverlayBg" Color="#FFFFFDF7"/>
+    <SolidColorBrush x:Key="OverlayText" Color="#392D1C"/>
+</ResourceDictionary>

@@ -1,4 +1,4 @@
-﻿using System.Collections.ObjectModel;
+using System.Collections.ObjectModel;
 using System.Windows.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -22,6 +22,7 @@ public sealed partial class ReportViewModel : ObservableObject
 {
     private readonly FocusLedgerStore _store;
     private readonly RuleService _rules;
+    private readonly RecordingService? _recording;
 
     private DateOnly _date = DateOnly.FromDateTime(DateTime.Now);
 
@@ -132,11 +133,11 @@ public sealed partial class ReportViewModel : ObservableObject
 
     public ObservableCollection<StatRow> Stats { get; } = new();
 
-    public ReportViewModel(FocusLedgerStore store, RuleService rules)
+    public ReportViewModel(FocusLedgerStore store, RuleService rules, RecordingService? recording = null)
     {
         _store = store;
         _rules = rules;
-        Load();
+        _recording = recording;
     }
 
     [RelayCommand]
@@ -221,6 +222,7 @@ public sealed partial class ReportViewModel : ObservableObject
         if (summary is null)
         {
             HasData = false;
+            Chips = Array.Empty<StateChip>();
             Effective = "—";
             PrimaryRow = string.Empty;
             SecondaryRow = string.Empty;
@@ -304,7 +306,7 @@ public sealed partial class ReportViewModel : ObservableObject
                 {
                     foreach (var child in app.Children)
                     {
-                        AppLegend.Add(new LegendRow(child.App, Fmt.Duration(child.Seconds), brush, IsChild: true));
+                        AppLegend.Add(new LegendRow(Fmt.AppName(child.App), Fmt.Duration(child.Seconds), brush, IsChild: true));
                     }
                 }
 
@@ -472,14 +474,17 @@ public sealed partial class ReportViewModel : ObservableObject
     private DailySummary? Summarize(DateOnly date)
     {
         var (start, end) = DailyAggregator.DayRangeUtc(date, TimeZoneInfo.Local);
-        if (_store.CountSamplesInRange(start, end) == 0)
+        var samples = _store.LoadSamples(start, end);
+        var spans = _recording?.ManualSpans(date)
+            ?? _store.LoadManualFocus(start, end).Select(x => new ManualSpan(x.Start, x.End)).ToArray();
+        if (samples.Count == 0 && spans.Count == 0)
         {
             return null;
         }
 
-        var segments = new SegmentBuilder(_rules.Current).Build(_store.LoadSamples(start, end));
-        var spans = _store.LoadManualFocus(start, end).Select(x => new ManualSpan(x.Start, x.End)).ToList();
-        return DailyAggregator.Aggregate(ManualFocusOverlay.Apply(segments, spans), date, TimeZoneInfo.Local);
+        var segments = new SegmentBuilder(_rules.Current).Build(samples);
+        var timeline = ManualFocusOverlay.ApplyWithGaps(segments, spans, date);
+        return timeline.Count == 0 ? null : DailyAggregator.Aggregate(timeline, date, TimeZoneInfo.Local);
     }
 
     private static string DayLabel(DateOnly day) =>

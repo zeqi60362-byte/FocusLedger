@@ -1,104 +1,69 @@
-# FocusLedger
+# FocusTrace · 专注实录
 
-> **Focus ledger · every minute accounted for**
+[简体中文](README.md) · [Privacy](PRIVACY.md#english) · [MPL-2.0](LICENSE)
 
-You claim six hours of focus. The ledger shows three, and you cannot say where the rest went.
-FocusLedger records what was actually in front of you — the window, the movement on screen,
-keyboard and mouse activity, media playback — judges the time as four states, and reconciles
-your claim against the evidence. Recording answers *how long*; judgment answers *whether it
-counted*; reconciliation answers *where the gap went*.
+You set a 50-minute timer to write a paper. Eight minutes go to messages and another seven to a break. FocusTrace puts those interruptions on a timeline so you can see when you switched away from writing. For reading on paper or sketching, log focus time manually.
 
-**Status:** v0.9 development build (2026-11-03). Build from source; no signed installer yet.
+FocusTrace is a personal **Windows x64** desktop app with English and Chinese interfaces. It works locally without an account. All screenshots use simulated data.
 
-## What it does
+![Today with focused time, four activity states and the activity timeline](docs/images/focustrace-today.png)
 
-| | |
-|---|---|
-| **Local only** | No network code in the app. No account, no telemetry, no crash reporting. |
-| **Four-state judgment** | Deep / silent / distracted / away. Without positive evidence, time counts as away. |
-| **Reconciliation** | Import a timer CSV, align claimed intervals with observed states, and split the gap into away, distracted, untracked, and partial credit. |
-| **Planner** | Drag on a week view to add plans; month calendar, repeat rules, overlap rejection, place and link notes. |
-| **Bilingual UI** | Chinese and English, switched live; the preference stays on this machine. |
+## First session
 
-## How it differs
+1. Extract the complete app package to a private, writable folder and open `FocusTrace.exe`. If you downloaded the source, follow the build instructions below.
+2. Open **Settings → Work profiles**. For architectural research, select both **Research** and **Design & architecture** to recognize Zotero, Rhino and Photoshop as work apps.
+3. **Automatic tracking is off by default.** Add any private apps to the exclusion list under **Privacy & data**. Go to **Today** and select **Start tracking**. Work in another app for a while, then select a block on the timeline to review the app and the reason for its classification.
+4. Closing the window leaves FocusTrace running in the system tray. Use **Pause tracking** to stop collection or **Quit** to exit. The app remembers your tracking preference.
 
-| Tool | Records | Judges engagement | Claim vs evidence |
-|---|---|---|---|
-| RescueTime | App / site time | Infers from app category | No |
-| Toggl | Time you start manually | No | No |
-| ActivityWatch | App / window / idle | AFK only | No |
-| **FocusLedger** | App + window title + visual change + media + input + lock | **Four states, every segment traceable** | **Yes, with an attributed gap** |
+## Reading the numbers
 
-## Screenshots
+| Feature | What it tells you |
+| --- | --- |
+| Today | Focused time is the sum of deep and quiet focus. Distractions and time away appear separately. These are estimates. Reading a still page may look like time away. |
+| Log offline focus | Start a log when reading or taking notes by hand. Finish to save a session of at least 10 seconds. It works with tracking paused. Overlapping time counts once. |
+| Focus timer | Set a task and a duration, even with tracking paused. The distraction-free percentage subtracts distractions from automatically tracked time. Time away can still count toward that percentage. |
+| Insights and Planner | Review daily app usage and weekly, monthly or yearly trends. Drag on the calendar to schedule work and set up recurring plans. |
 
-> Captured with demo data. No real usage is shown.
+### Give an app the right context
 
-![Today](docs/images/today.png)
+Combine Research, Design & architecture, Development, Writing and Office. Choose **General** to clear the specialties, or **My rules only** to turn off built-in classifications. Activity in unmatched windows still contributes to the estimate.
 
-**Today**: effective focus = deep + silent. The band is coloured by state; click any segment to see why it was classified that way.
+In **Focus rules**, search by executable name or window title, or start with a recent window. For example, classify “course replay” as work and “game livestream” as a distraction in the same browser. Changing rules updates how retained history is classified while preserving the original samples.
 
-![Report](docs/images/report.png)
+![Work profiles with multiple selections and example apps](docs/images/focustrace-profiles.png)
 
-**Report**: four-state composition, time per app, where the distraction went, and how often you jumped between apps.
+### Appearance and audio
 
-![Plan](docs/images/plan.png)
+Choose Mint, Sand, Pine or Midnight in **Settings → Theme & sound**. Audio is off by default. No music is bundled. Loop a local track or play a folder in filename order. Preview for 15 seconds, adjust the volume or skip tracks. Playback stops with the timer. MP3, WAV, M4A and FLAC support depends on your Windows codecs.
 
-**Plan**: drag on an empty slot to create; supports recurrence, time-conflict rejection, month view with holidays.
+![Theme previews and local audio settings](docs/images/focustrace-sound.png)
 
-## Privacy (short version)
+## Local data
 
-- **No network.** The app process makes no outbound requests. No telemetry, no crash uploads.
-- **No content.** Keyboard hooks only increment counters; no key codes, no mouse coordinates,
-  no clipboard, no file contents, no browser history.
-- **Visual hash only.** Every five seconds the foreground window is reduced to a 9×8 grayscale
-  image and a 64-bit hash. The image buffer is discarded; nothing is written to disk.
-- **Stored here:** `%LOCALAPPDATA%\FocusLedger\data.db`. Raw samples are kept for 14 days by
-  default and the retention period is configurable in Settings.
-- **Titles stay local.** Window titles (and media titles reported by Windows) are stored on this
-  machine to classify activity. Exports do not include window titles.
-- **Under your control.** Pause from the tray, exclude an app, or delete all collected data in
-  Settings.
+- Tracking saves app names, window titles, input counts, visual change metrics and available media information. **Titles can include filenames, web page titles and email subjects.** FocusTrace saves no screenshots, keystroke contents or pointer coordinates.
+- The default data folder is `本地数据/` beside `FocusTrace.exe`. The database is unencrypted. By default, history is kept indefinitely. Enable a retention period for automatic samples in **Privacy & data** if desired. Daily CSV files go to `本地数据/导出/`.
+- Before updating, quit from the tray and back up the entire data folder. The app does not automatically import history from older versions. Exclude personal data, exports and logs before sharing a build or committing code. See [Privacy](PRIVACY.md#english).
 
-The full policy is in [PRIVACY.md](PRIVACY.md) (Chinese). Security reports: [SECURITY.md](SECURITY.md).
+## Build from source
 
-## Build and run
-
-Requires Windows 10 2004 (19041) or later and the .NET 8 SDK.
-
-Do not call `dotnet` directly on the development machine: the `dotnet` on `PATH` has no SDK.
-`tools\dev.ps1` picks the SDK under `%USERPROFILE%\.dotnet` and is the supported entry point.
+Use Windows 10 version 2004 (build 19041) or newer on x64 with the .NET 8 SDK. The first restore may require NuGet access. The solution and project names still use `FocusLedger`. Run these commands in PowerShell from the repository root containing `FocusLedger.sln`.
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\tools\dev.ps1 build
-powershell -ExecutionPolicy Bypass -File .\tools\dev.ps1 run
-powershell -ExecutionPolicy Bypass -File .\tools\dev.ps1 test
-
-# self-contained single file, output in dist\
-powershell -ExecutionPolicy Bypass -File .\tools\dev.ps1 publish
+dotnet build .\FocusLedger.sln -c Release
+dotnet test .\FocusLedger.sln -c Release --no-build
+dotnet run --project .\src\FocusLedger.App\FocusLedger.App.csproj -c Release --no-build
 ```
 
-## Command line
+## Package a Windows build for sharing
+
+Quit the app from the tray. In a clean source checkout, run the following command to produce a self-contained Windows x64 build.
 
 ```powershell
-$cli = ".\src\FocusLedger.Cli\bin\Debug\net8.0-windows10.0.19041.0\focusledger.exe"
-
-& $cli report
-& $cli capture --minutes 60
-& $cli import --file .\toggl.csv
-& $cli reconcile
-& $cli report --range 30d --export md --out report-30d.md
+.\tools\dev.ps1 publish
 ```
 
-`report --range 30d --export md` writes a publishable Markdown report: totals, daily rows,
-weekday rhythm, app time, and top distractions. It contains app names, not window titles.
+The script creates `dist/FocusTrace-win-x64/` and appends a timestamp to the new folder name if needed. **Package only the new folder printed by this command.** Keep all of its runtime files together. The parent `dist/` folder can contain older builds and private data.
 
-## License
-
-[Mozilla Public License 2.0](LICENSE), per ADR-003: file-level copyleft, so modifications to
-FocusLedger source files must stay open, while the code can be used by a larger product.
-
-**The name and logo are not covered by the license.** "FocusLedger", "专注账本", the app icon,
-and the logo remain trademarks of the author. Forks and redistributions must use a different
-name and icon.
-
-This is not an employee-monitoring tool. The person being recorded must be the person using it.
+- Check the new folder and archive contents for personal data before sharing. Exclude `本地数据/`, databases, settings, exports, logs and personal audio. The build can copy WAV and MP3 files from `src/FocusLedger.App/Audio/` even when Git ignores them.
+- To test the build, copy the entire new folder to another private location and run `FocusTrace.exe` there. The app stores data next to the executable. Keep the original output unused for distribution.
+- Review staged files before committing source. See [Security](SECURITY.md#english) for private reporting guidance. Source code is licensed under the [Mozilla Public License 2.0](LICENSE).

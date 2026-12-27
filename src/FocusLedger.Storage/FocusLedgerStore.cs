@@ -1,4 +1,4 @@
-﻿using Dapper;
+using Dapper;
 using FocusLedger.Core;
 using Microsoft.Data.Sqlite;
 
@@ -14,6 +14,7 @@ public sealed class FocusLedgerStore : IDisposable
     private const int SchemaVersion = 1;
 
     private readonly SqliteConnection _connection;
+    private readonly SqliteConnection _writer;
 
     public FocusLedgerStore(string databasePath)
     {
@@ -25,20 +26,22 @@ public sealed class FocusLedgerStore : IDisposable
             Directory.CreateDirectory(directory);
         }
 
-        _connection = new SqliteConnection($"Data Source={databasePath}");
+        var cs = new SqliteConnectionStringBuilder { DataSource = databasePath }.ToString();
+        _connection = new SqliteConnection(cs);
         _connection.Open();
+        // Keep the recorder off the UI connection. In-memory test databases must use a single handle.
+        _writer = databasePath == ":memory:" ? _connection : new SqliteConnection(cs);
+        if (_writer != _connection) _writer.Open();
     }
 
     public static string DefaultDatabasePath =>
-        Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "FocusLedger",
-            "data.db");
+        Path.Combine(AppContext.BaseDirectory, "本地数据", "data.db");
 
     public void Initialize()
     {
         _connection.Execute("PRAGMA journal_mode=WAL;");
         _connection.Execute("PRAGMA synchronous=NORMAL;");
+        if (_writer != _connection) _writer.Execute("PRAGMA synchronous=NORMAL;");
         _connection.Execute(Schema);
         MigratePlans();
         _connection.Execute(
@@ -54,8 +57,8 @@ public sealed class FocusLedgerStore : IDisposable
             return 0;
         }
 
-        using var transaction = _connection.BeginTransaction();
-        using var command = _connection.CreateCommand();
+        using var transaction = _writer.BeginTransaction();
+        using var command = _writer.CreateCommand();
         command.Transaction = transaction;
         command.CommandText = InsertSampleSql;
 
@@ -334,7 +337,11 @@ public sealed class FocusLedgerStore : IDisposable
             """,
             new { cutoff = olderThanUtcMs });
 
-    public void Dispose() => _connection.Dispose();
+    public void Dispose()
+    {
+        if (_writer != _connection) _writer.Dispose();
+        _connection.Dispose();
+    }
 
     // ---------- 外部计时器对账 ----------
 
@@ -612,7 +619,8 @@ public sealed class FocusLedgerStore : IDisposable
         => _connection.Query<HolidayRow>(
                 "SELECT date_local, name FROM holidays WHERE region = @r;",
                 new { r = region })
-            .ToDictionary(h => h.date_local, h => h.name, StringComparer.Ordinal);
+            .Where(h => !string.IsNullOrWhiteSpace(h.date_local))
+            .ToDictionary(h => h.date_local!, h => h.name ?? "", StringComparer.Ordinal);
 
     public int CountHolidays(string region)
         => (int)_connection.ExecuteScalar<long>(

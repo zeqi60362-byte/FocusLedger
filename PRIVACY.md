@@ -1,123 +1,83 @@
-# 隐私说明
+# 专注实录 · FocusTrace 隐私说明
 
-这份文件说明 FocusLedger 会接触哪些数据、不会接触哪些数据，以及你怎样自己验证。
-它面向使用者，不是开发文档；对应的实现约束见 [docs/07-privacy.md](docs/07-privacy.md)。
+[English](#english) · [返回项目介绍](README.md)
 
-## 一句话
+本文说明 Windows 桌面版如何处理数据。请仅用它记录自己的活动。**全新安装默认暂停自动记录。** 启用后程序会记住开关状态，关闭窗口只会将程序收进系统托盘。要停止采集，请暂停记录或从托盘退出。
 
-**FocusLedger 只在本机记录你使用电脑的结构性信号，不采集内容，不联网，数据随时可以删除。**
+## 自动记录时会处理什么
 
-## 1. 采集什么
+开启后，程序约每 5 秒采样一次，结合下面的信号估算专注、分心和离席时长。
 
-| 数据 | 具体内容 | 用途 |
-|---|---|---|
-| 前台应用 | 进程名、窗口句柄 | 知道你在用哪个软件 |
-| 窗口标题 | 当前窗口的标题文字 | 区分同一个浏览器里的论文、视频与购物页 |
-| 空闲秒数 | 距离上一次键鼠输入的秒数 | 判断你是否离开 |
-| 键鼠次数 | 每 5 秒内的按键次数、鼠标事件次数 | 判断是否有输入 |
-| 画面变化 | 前景窗口的 64 位哈希，以及相邻两帧的差异值 | 判断画面是否在动 |
-| 媒体状态 | 播放 / 暂停 / 停止、媒体应用名、媒体标题 | 区分看网课与发呆 |
-| 会话状态 | 锁屏 / 解锁、睡眠 / 唤醒 | 把不在电脑前的时间排除掉 |
+| 数据 | 处理方式 |
+| --- | --- |
+| 前台窗口 | 保存时间、窗口句柄、进程名、标题和分类。标题可能包含文件名、网站、搜索词、邮件主题或聊天对象。 |
+| 键鼠和系统状态 | 保存按键次数、鼠标事件次数、空闲秒数与锁屏状态。程序不保存键码、输入文字、指针坐标或点击目标。 |
+| 画面变化 | 在内存中短暂读取前台窗口区域的画面，缩小至 9 × 8 像素以计算变化。只保存 64 位图像指纹和变化值，不保存截图。 |
+| 媒体 | 若 Windows 提供媒体会话信息，程序会保存播放状态、应用名和媒体标题。媒体可能来自后台应用。程序不录制系统声音，也不使用摄像头或麦克风。 |
 
-判定结果（深度 / 静默 / 分心 / 离席）由上述信号按规则算出，不额外采集。
-键鼠只记次数：**没有键码，没有字符，没有鼠标坐标，没有点击位置。**
+自动记录不读取剪贴板、浏览历史或文档正文。你选择导入的计时器文件、节假日文件和播放的音乐由相应功能单独读取。暂停自动记录后，手动专注、计时、计划和设置仍可使用并保存。
 
-## 2. 不采集什么
+## 数据存放在哪里
 
-- **按键内容**：只累加次数，不记录按了哪个键，也不记录输入法候选或密码。
-- **鼠标坐标**：不记录位置、轨迹、点击目标。
-- **剪贴板**：不读取，也不保存复制过的内容。
-- **文件内容**：不打开、不读取你的文件。注意：**文件名可能出现在窗口标题里**，标题会存到本机。
-- **屏幕图像**：不保存任何截图。画面采样会在内存中短暂生成一张缩小的画面用于计算哈希，
-  算完立即丢弃，不写磁盘、不写日志。
-- **浏览器历史与地址栏**：不读取历史记录、书签或 URL；网页标题可能出现在窗口标题里。
-- **摄像头、麦克风、系统声音**：完全不接触。
-- **位置、账号、通讯录**：不采集，也没有账号体系。
+程序无需账号，没有内置云同步、遥测或自动崩溃上传。默认数据目录 `本地数据/` 位于 `FocusTrace.exe` 旁边。**数据库和设置文件未加密**，有权限访问该目录的人可以读取它们。如果程序放在共享或同步目录，其他软件可能复制这些数据。
 
-## 3. 存在哪里
+| 位置 | 内容 |
+| --- | --- |
+| `data.db` 及 SQLite 辅助文件 | 自动样本、手动专注时段、自定义规则、计时任务及结果、计划、导入的计时器和节假日记录。 |
+| `settings.json` | 记录开关、排除列表、保留偏好、使用场景、语言、主题、音量和所选音频文件或文件夹路径。 |
+| `crash.log` 等诊断文件 | 发生异常时可能写入错误信息、调用栈和本机路径。 |
+| `导出/` | 主动导出的今日 CSV，含起止时间、时长、进程名、状态、权重和规则标识，不含窗口标题。 |
 
-全部在本机：
+如果主动启用开机启动，程序还会在当前 Windows 用户的启动项中保存程序路径。使用 `--db` 指定其他数据库时，请单独管理对应文件。
 
-| 文件 | 内容 |
-|---|---|
-| `%LOCALAPPDATA%\FocusLedger\data.db` | SQLite 数据库：样本、规则、标注、导入的计时器记录、计划 |
-| `%LOCALAPPDATA%\FocusLedger\settings.json` | 语言、皮肤、保留天数、排除列表等设置 |
-| `%LOCALAPPDATA%\FocusLedger\crash.log` | 仅在启动失败或崩溃时写入的异常堆栈 |
+## 如何控制和删除
 
-数据库受当前 Windows 用户账户的权限保护，同机的其他标准用户无法读取。
-**数据库本身没有加密**；如果电脑由多人共用，或设备可能丢失，请使用独立系统账户并开启 BitLocker。
-项目方没有任何副本——数据只在你自己的设备上，控制者是你本人。
+- 在「偏好设置 → 隐私与数据」按进程名**排除应用**。该进程位于前台时，程序会在写入前丢弃新样本。排除不删除过去的记录，也不会屏蔽 Windows 从后台报告的媒体信息。处理敏感内容前，建议先暂停自动记录。
+- **默认保留全部历史**。若主动设置按天清理，启动时会从默认数据库移除超过期限的自动样本。相关统计随之变化，手动记录和计划会保留。
+- 点击「**清除自动记录**」并确认后，程序会暂停采集，删除自动样本、相关统计和标注。手动记录、计时任务、导入数据、个人规则、计划、设置、日志和已导出的文件仍会保留。
+- 如需**清除整份本地数据**，先关闭开机启动，从托盘退出。确认无需保留后删除对应版本的 `本地数据/` 目录。其他目录中的导出、备份、同步副本和另行指定的数据库需分别处理。
 
-## 4. 保存多久
+发布截图或反馈问题前，请遮挡窗口标题、任务名称和文件路径。不要上传自己的数据库、设置文件或未经检查的日志。
 
-- **原始样本**（每 5 秒一条）：默认保留 **14 天**，可在设置页调整保留天数。
-- **判定段与日汇总**：当前版本不单独长期保存，报告由原始样本即时重算；原始样本被清理后，
-  对应日期的统计也无法再生成。
-- **计划、导入的计时器记录、设置**：不随原始样本过期，直到你手动删除。
+---
 
-清理原始样本的入口是命令行：
+## English
 
-```powershell
-focusledger prune --days 14
-```
+[Project overview](README.en.md)
 
-当前版本不会在后台自动删除过期样本；保留天数是一个设置项，清理需要手动执行。
-如果你希望立刻让采集数据归零，用下一节的「删除全部数据」。
+This notice covers the FocusTrace Windows desktop app. Use it for your own activity only. **Automatic tracking is off on a fresh installation.** FocusTrace remembers your choice. Closing the window leaves it running in the system tray. Pause tracking or quit from the tray to stop collection.
 
-## 5. 有没有网络传输
+### What tracking processes
 
-**没有。**
+When enabled, the app samples activity about every five seconds to estimate focus, distraction and time away.
 
-- 应用进程内没有出站网络代码：不下载更新、不上报崩溃、不做使用统计、不请求任何服务器。
-- 没有账号、没有设备标识、没有遥测。
-- 采集、日报、导出、对账全部离线完成；断网时功能完整。
+| Data | Processing |
+| --- | --- |
+| Foreground window | The app saves the time, window handle, process name, window title and classification. Titles can reveal filenames, sites, search terms, email subjects or contact names. |
+| Input and system state | It saves counts of keyboard and pointer events, idle time and lock state. It does not store key codes, typed text, pointer coordinates or click targets. |
+| Visual changes | The app briefly reads the foreground window area in memory and reduces the image to 9 × 8 pixels. It saves a 64-bit image fingerprint and a change score. Screenshots are never saved. |
+| Media | When available, Windows supplies playback state, app name and media title. These may come from a background app. FocusTrace stores this metadata. It does not record system audio or use the camera or microphone. |
 
-这不是一句承诺，而是一条实现约束（ADR-010）：应用层出现 `HttpClient`、`WebRequest`、
-`Socket` 或 `WebClient` 即视为缺陷。第 6 节给出验证方法。
+Tracking does not read the clipboard, browser history or document text. Import and playback features separately read the timer, holiday and audio files you select. You can still save manual logs, timers, plans and preferences while tracking is paused.
 
-## 6. 你如何自证
+### Storage
 
-**断网。** 关闭 Wi-Fi 或拔掉网线，正常使用一整天：记录、日报、导出、对账都应照常工作。
-如果某个功能在断网时失效，说明它依赖网络，本身就是线索。
+FocusTrace requires no account and has no built-in cloud sync, telemetry or automatic crash uploads. The default data folder, `本地数据/`, sits beside `FocusTrace.exe`. **The database and settings are unencrypted.** Anyone with access to this folder can read them. Shared folders and sync software may copy the data elsewhere.
 
-**抓包。** 用 TCPView、资源监视器或 Wireshark 观察 `FocusLedger.exe`。正常情况下它没有外部连接。
-也可以先用 Windows 防火墙禁止它联网，再使用一周，功能不应受影响。
+| Location | Contents |
+| --- | --- |
+| `data.db` and SQLite sidecar files | Automatic samples, manual logs, custom rules, timer tasks and results, plans, imported timer records and holidays. |
+| `settings.json` | Tracking preference, exclusions, retention, work profiles, language, theme, volume and the path to the selected audio file or folder. |
+| Diagnostic files such as `crash.log` | Errors can include stack traces and local paths. |
+| `导出/` | Daily CSV files you export. They include start and end times, duration, process, state, weight and rule identifier. Window titles are omitted. |
 
-**看源码。** 代码以 MPL-2.0 开源，可全文搜索网络 API。应用层没有网络调用；
-判定引擎是纯 C#，不依赖系统网络组件。
+Enabling startup with Windows also saves the executable path in your Windows account's startup entries. If you specify another database with `--db`, manage that file separately.
 
-**看数据库。** 用任意 SQLite 工具（如 DB Browser for SQLite）打开 `data.db`，
-表里的字段就是它保存的全部内容——没有隐藏的截图、按键或文件副本。
+### Your controls
 
-## 7. 如何删除全部数据
+- In **Settings → Privacy & data**, exclude an app by executable name. The app discards new samples for that foreground process before storage. Earlier records remain. Windows may still report media metadata from a background app. Pause tracking before working with sensitive information.
+- **History is kept indefinitely by default.** With a retention period enabled, startup removes older automatic samples from the default database. Historical reports change accordingly. Manual logs and plans remain.
+- Select **Clear tracked activity** and confirm to pause tracking and remove automatic samples, related summaries and annotations. Manual logs, timer tasks, imports, personal rules, plans, preferences, logs and exports remain.
+- To **remove all local data**, disable startup with Windows and quit from the tray. Once you are sure you no longer need the data, remove that copy's `本地数据/` folder. Manage any separate exports, backups, synced copies and custom databases independently.
 
-**设置页 → 数据操作 → 「删除全部数据」→ 确认。**
-
-这会删除：采集样本、判定段、人工改判标注、日汇总，并对数据库执行 `VACUUM`。
-删除后不可恢复；如果应用仍在记录，之后产生的新样本会重新写入。
-
-这颗按钮**不包含**你手动录入的内容：已导入的计时器记录（含任务名与时间区间）、计划表、
-`settings.json` 与 `crash.log` 会保留。要连同它们一起清除：
-
-1. 从托盘菜单退出 FocusLedger；
-2. 删除整个 `%LOCALAPPDATA%\FocusLedger` 文件夹；
-3. 如不再使用，再删除程序所在目录。
-
-## 8. 你的控制权
-
-- **暂停**：托盘图标右键 →「暂停记录」，暂停期间不采集、不写库。
-- **排除**：设置页按进程名排除；托盘菜单可一键排除当前应用。被排除的应用不写样本。
-- **保留期**：设置页可改原始样本保留天数。
-- **导出**：设置页可导出今日 CSV；导出内容不含窗口标题。
-- **删除**：见上一节。
-
-## 9. 适用边界
-
-FocusLedger 只用于记录**使用者本人**的电脑使用情况。它不提供员工监控模式，
-也不接受「在对方不知情的情况下记录他人」的用法。这个边界是产品设计的一部分，不是可配置项。
-
-## 10. 变更与联系
-
-本文件随版本更新；最近一次更新为 2026-11-03（v0.9）。
-隐私问题请开 GitHub issue（不要贴个人数据）；涉及数据泄露或网络行为的安全问题，
-请按 [SECURITY.md](SECURITY.md) 私密上报。
+Before sharing screenshots or reporting an issue, hide window titles, task names and file paths. Keep your database, settings and unreviewed logs private.
