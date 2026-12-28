@@ -130,7 +130,7 @@
                             <ComboBox.ItemTemplate>
                                 <DataTemplate>
                                     <TextBlock Text="{Binding Display}" TextTrimming="CharacterEllipsis" MaxWidth="520"
-                                               FontSize="12" ToolTip="{Binding Display}"/>
+                                               FontSize="13" ToolTip="{Binding Display}"/>
                                 </DataTemplate>
                             </ComboBox.ItemTemplate>
                         </ComboBox>
@@ -264,7 +264,7 @@
                                     </Ellipse>
                                     <StackPanel>
                                         <TextBlock Text="{Binding MatchText}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" ToolTip="{Binding MatchText}"/>
-                                        <TextBlock Text="{Binding LabelText}" Style="{StaticResource Caption}" FontSize="11.5"
+                                        <TextBlock Text="{Binding LabelText}" Style="{StaticResource Caption}" FontSize="12"
                                                    Margin="0,1,0,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding LabelText}"/>
                                     </StackPanel>
                                 </DockPanel>
@@ -276,7 +276,7 @@
                                            VerticalAlignment="Center" Margin="5,0,0,0" ToolTip="{loc:T Rule_PriorityHelp}"/>
                                 <CheckBox Grid.Column="4" IsChecked="{Binding Enabled, Mode=TwoWay}" AutomationProperties.Name="{Binding MatchText}"
                                           VerticalAlignment="Center" HorizontalAlignment="Left"/>
-                                <Button Grid.Column="5" Content="{loc:T Rules_Delete}" Padding="5,3" FontSize="11.5" MinHeight="26"
+                                <Button Grid.Column="5" Content="{loc:T Rules_Delete}" Padding="5,3" FontSize="12" MinHeight="26"
                                         Command="{Binding DataContext.DeleteCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
                                     <Button.Style>
                                         <Style TargetType="Button" BasedOn="{StaticResource GhostButton}">

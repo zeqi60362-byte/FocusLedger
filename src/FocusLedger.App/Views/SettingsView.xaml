@@ -40,8 +40,9 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ListBoxItem">
-                        <Border x:Name="TabBg" Padding="15,9" CornerRadius="9" Background="Transparent">
-                            <TextBlock Text="{TemplateBinding Content}" FontWeight="SemiBold" Foreground="{TemplateBinding Foreground}"/>
+                        <Border x:Name="TabBg" Padding="15,9" MinWidth="144" CornerRadius="9" Background="Transparent">
+                            <TextBlock Text="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}"
+                                       TextAlignment="Center" FontWeight="SemiBold" Foreground="{TemplateBinding Foreground}"/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="TabBg" Property="Background" Value="{DynamicResource Surface}"/></Trigger>
@@ -77,7 +78,7 @@
             <StackPanel Margin="0,0,4,0">
                 <Border Style="{StaticResource Card}">
                     <StackPanel>
-                        <TextBlock Text="{loc:T Settings_Profile}" Style="{StaticResource H2}" FontSize="17"/>
+                        <TextBlock Text="{loc:T Settings_Profile}" Style="{StaticResource H2}"/>
                         <TextBlock Text="{loc:T Settings_ProfileDesc}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,5,0,12"/>
                         <ItemsControl ItemsSource="{Binding Profiles}" Margin="-4,0">
                             <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="2"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
@@ -263,7 +264,7 @@
                                         <ColumnDefinition Width="240" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Text="{Binding}" FontSize="12.5" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="0" Text="{Binding}" FontSize="13" VerticalAlignment="Center" />
                                     <Button Grid.Column="1" Content="{loc:T Settings_Remove}" Padding="8,3"
                                             Command="{Binding DataContext.RemoveExclusionCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                             CommandParameter="{Binding}">

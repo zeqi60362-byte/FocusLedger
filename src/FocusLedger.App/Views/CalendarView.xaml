@@ -118,7 +118,7 @@
                             </Grid.ColumnDefinitions>
 
                             <StackPanel Grid.Column="0" Orientation="Horizontal">
-                                <TextBlock Text="{Binding SelectedDateText}" FontSize="14" FontWeight="SemiBold" />
+                                <TextBlock Text="{Binding SelectedDateText}" Style="{StaticResource H2}" />
                                 <TextBlock Text="{Binding PlanCountText}" Style="{StaticResource Caption}"
                                            Margin="12,3,0,0" />
                             </StackPanel>
@@ -139,7 +139,7 @@
                 <!-- 月历：高度跟着内容走 -->
                 <Border Style="{StaticResource Card}" Padding="16">
                     <StackPanel>
-                        <TextBlock Text="{Binding MonthTitle}" FontSize="15" FontWeight="SemiBold" Margin="4,2,0,14" />
+                        <TextBlock Text="{Binding MonthTitle}" Style="{StaticResource H2}" Margin="4,2,0,14" />
 
                         <ItemsControl ItemsSource="{Binding Weekdays}" Margin="0,0,0,4">
                             <ItemsControl.ItemsPanel>
@@ -170,14 +170,14 @@
                                                 <Border x:Name="Bd" CornerRadius="14" Background="Transparent"
                                                         BorderThickness="1.5" BorderBrush="Transparent">
                                                     <StackPanel VerticalAlignment="Center">
-                                                        <TextBlock x:Name="Num" Text="{Binding Day}" FontSize="12.5"
+                                                        <TextBlock x:Name="Num" Text="{Binding Day}" FontSize="14"
                                                                    HorizontalAlignment="Center" />
                                                         <StackPanel Orientation="Horizontal" Margin="0,2,0,1"
                                                                     HorizontalAlignment="Center">
                                                             <!-- 节假日名字挂在日期下面，不再堆在卡片左下角 -->
                                                             <TextBlock x:Name="HolidayLabel" Text="{Binding Holiday}"
-                                                                       FontSize="8.5" Margin="1,0,0,0"
-                                                                       MaxWidth="56" TextTrimming="CharacterEllipsis"
+                                                                       FontSize="11" Margin="1,0,0,0"
+                                                                       MaxWidth="64" TextTrimming="CharacterEllipsis"
                                                                        Foreground="{DynamicResource StateOffTask}"
                                                                        Visibility="{Binding IsHoliday, Converter={StaticResource BoolToVis}}" />
                                                             <Ellipse Width="5" Height="5" Margin="4,0,0,0"

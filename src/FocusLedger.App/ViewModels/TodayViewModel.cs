@@ -10,6 +10,8 @@ namespace FocusLedger.App.ViewModels;
 
 public sealed record StateChip(string Label, string Value, System.Windows.Media.Brush Fill);
 
+public sealed record FocusAppRow(string Name, string Duration, IReadOnlyList<BarSlice> Bar);
+
 public sealed partial class TodayViewModel : ObservableObject
 {
     private readonly RecordingService _recording;
@@ -29,16 +31,13 @@ public sealed partial class TodayViewModel : ObservableObject
     private string headline = "—";
 
     [ObservableProperty]
-    private string distractedText = "—";
+    private IReadOnlyList<FocusAppRow> focusApps = [];
 
     [ObservableProperty]
     private string totalText = "—";
 
     [ObservableProperty]
     private string breakdown = string.Empty;
-
-    [ObservableProperty]
-    private string secondary = string.Empty;
 
     [ObservableProperty]
     private IReadOnlyList<StateChip> chips = Array.Empty<StateChip>();
@@ -188,7 +187,6 @@ public sealed partial class TodayViewModel : ObservableObject
         }
 
         Headline = ClockTime(summary.EffectiveSeconds);
-        DistractedText = ClockTime(summary.OffTaskSeconds + summary.AwaySeconds);
         TotalText = ClockTime(summary.AccountedSeconds);
         Chips = new[]
         {
@@ -200,7 +198,24 @@ public sealed partial class TodayViewModel : ObservableObject
         Slices = [new(summary.ActiveSeconds,Chips[0].Fill),new(summary.SilentSeconds,Chips[1].Fill),
             new(summary.OffTaskSeconds,Chips[2].Fill),new(summary.AwaySeconds,Chips[3].Fill)];
         Breakdown = summary.AccountedSeconds == 0 ? "—" : summary.EffectiveRatio.ToString("0%");
-        Secondary = Loc.T("Today_Tracked",TotalText,DistractedText);
+
+        // 手动记录会覆盖前台应用的状态，不能把纸笔学习时间归给当时打开的软件。
+        FocusApps = segments
+            .Where(s => (s.State is ActivityState.ActiveFocus or ActivityState.SilentFocus)
+                && s.RuleId != ManualFocusOverlay.RuleId && !string.IsNullOrWhiteSpace(s.App))
+            .GroupBy(s => Fmt.AppName(s.App), StringComparer.OrdinalIgnoreCase)
+            .Select(g => new
+            {
+                Name = g.Key,
+                Deep = g.Where(s => s.State == ActivityState.ActiveFocus).Sum(s => s.DurationSeconds),
+                Quiet = g.Where(s => s.State == ActivityState.SilentFocus).Sum(s => s.DurationSeconds)
+            })
+            .OrderByDescending(a => a.Deep + a.Quiet)
+            .Take(3)
+            .Select(a => new FocusAppRow(a.Name, ClockTime(a.Deep + a.Quiet),
+                [new(a.Deep, Chips[0].Fill), new(a.Quiet, Chips[1].Fill),
+                 new(Math.Max(0, summary.EffectiveSeconds - a.Deep - a.Quiet), System.Windows.Media.Brushes.Transparent)]))
+            .ToArray();
 
         string top = summary.TopDistractions.Count > 0
             ? "  ·  " + string.Join(" / ", summary.TopDistractions.Select(d => $"{d.App} {Fmt.Duration(d.Seconds)}"))

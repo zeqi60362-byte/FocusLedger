@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+using System.Globalization;
 using System.Windows;
 using System.Windows.Media;
 
@@ -60,8 +60,7 @@ public sealed class DonutChart : FrameworkElement
         }
 
         var center = new Point(width / 2, height / 2);
-        var typeface = new Typeface(new FontFamily("Noto Sans SC, Microsoft YaHei UI, Segoe UI"), FontStyles.Normal,
-            FontWeights.SemiBold, FontStretches.Normal);
+        var typeface = new Typeface((FontFamily)FindResource("UiFont"), FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
         double dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
 
         var slices = Slices;
@@ -118,10 +117,15 @@ public sealed class DonutChart : FrameworkElement
         double valueSize = radius * 0.52;
         var valueText = new FormattedText(
             CenterValue, CultureInfo.CurrentCulture, FlowDirection.LeftToRight,
-            new Typeface(new FontFamily("Noto Sans SC, Microsoft YaHei UI, Segoe UI"), FontStyles.Normal, FontWeights.Bold, FontStretches.Normal),
+            new Typeface((FontFamily)FindResource("DurationFont"), FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal),
             valueSize, Res("Text", Colors.White), dpi);
 
-        double labelSize = Math.Max(10, radius * 0.17);
+        // 给两位数小时和小数点留足内圈边距。
+        double maxWidth = (radius - thickness / 2) * 1.72;
+        if (maxWidth > 0 && valueText.Width > maxWidth)
+            valueText.SetFontSize(valueSize * maxWidth / valueText.Width);
+
+        double labelSize = Math.Max(12, radius * 0.19);
         var labelText = new FormattedText(
             CenterLabel, CultureInfo.CurrentCulture, FlowDirection.LeftToRight,
             typeface, labelSize, Res("TextDim", Color.FromRgb(0x8A, 0x8A, 0x94)), dpi);

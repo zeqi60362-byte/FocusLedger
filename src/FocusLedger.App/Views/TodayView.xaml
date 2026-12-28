@@ -5,8 +5,68 @@
              xmlns:views="clr-namespace:FocusLedger.App.Views"
              xmlns:loc="clr-namespace:FocusLedger.App.Localization">
 
-    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-        <StackPanel Margin="0,0,4,0">
+    <UserControl.Resources>
+        <Style x:Key="OverviewCard" TargetType="Button">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Frame" Style="{StaticResource Card}" Padding="18,15">
+                            <ContentPresenter/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Frame" Property="Background" Value="{DynamicResource AccentSoft}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="CardLink" TargetType="TextBlock" BasedOn="{StaticResource Caption}">
+            <Setter Property="Foreground" Value="{DynamicResource Accent}"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Margin" Value="0,0,6,0"/>
+        </Style>
+        <Style x:Key="Arrow" TargetType="Path">
+            <Setter Property="Stroke" Value="{DynamicResource Accent}"/>
+            <Setter Property="StrokeThickness" Value="1.5"/>
+            <Setter Property="StrokeLineJoin" Value="Round"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Data" Value="M 1,1 L 5,5 L 1,9"/>
+        </Style>
+        <Style x:Key="OverviewList" TargetType="ItemsControl">
+            <Setter Property="MinHeight" Value="88"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ItemsControl">
+                        <Grid>
+                            <ItemsPresenter/>
+                            <TextBlock x:Name="Empty" Text="{TemplateBinding Tag}" Style="{StaticResource Caption}"
+                                       TextAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" Visibility="Collapsed"/>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="HasItems" Value="False">
+                                <Setter TargetName="Empty" Property="Visibility" Value="Visible"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <BooleanToVisibilityConverter x:Key="BoolToVis"/>
+    </UserControl.Resources>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                  PanningMode="VerticalOnly" Background="Transparent">
+        <StackPanel Margin="0,0,8,5">
             <DockPanel>
                 <StackPanel DockPanel.Dock="Right" VerticalAlignment="Center">
                     <Button ToolTip="{loc:T Today_ManualHint}" Content="{Binding ManualText}" Command="{Binding ToggleManualFocusCommand}" HorizontalAlignment="Right">
@@ -20,7 +80,7 @@
                             </Style.Triggers>
                         </Style></Button.Style>
                     </Button>
-                    <TextBlock Text="{loc:T Today_ManualShort}" Style="{StaticResource Caption}" FontSize="11" Margin="0,4,0,0"/>
+                    <TextBlock Text="{loc:T Today_ManualShort}" Style="{StaticResource Caption}" FontSize="12" Margin="0,5,0,0"/>
                 </StackPanel>
                 <StackPanel>
                     <TextBlock Text="{loc:T Today_Title}" Style="{StaticResource PageTitle}"/>
@@ -28,7 +88,7 @@
                 </StackPanel>
             </DockPanel>
 
-            <Border Background="{DynamicResource AccentSoft}" CornerRadius="13" Padding="18,14" Margin="0,16,0,0">
+            <Border Background="{DynamicResource AccentSoft}" CornerRadius="13" Padding="18,12" Margin="0,14,0,0">
                 <Border.Style><Style TargetType="Border"><Style.Triggers>
                     <DataTrigger Binding="{Binding IsRecording}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
                 </Style.Triggers></Style></Border.Style>
@@ -36,23 +96,28 @@
                     <Button DockPanel.Dock="Right" Content="{Binding RecordButtonText}" Command="{Binding ToggleRecordingCommand}" Style="{StaticResource PrimaryButton}" VerticalAlignment="Center" Margin="18,0,0,0"/>
                     <StackPanel>
                         <TextBlock Foreground="{DynamicResource Accent}" Text="{loc:T Today_Intro}" FontSize="16" FontWeight="SemiBold"/>
-                        <TextBlock Text="{loc:T Today_Consent}" Style="{StaticResource Caption}" Margin="0,5,0,0" TextWrapping="Wrap" LineHeight="18"/>
+                        <TextBlock Text="{loc:T Today_Consent}" Style="{StaticResource Caption}" FontSize="12" Margin="0,5,0,0" TextWrapping="Wrap" LineHeight="19"/>
                     </StackPanel>
                 </DockPanel>
             </Border>
 
-            <Border Style="{StaticResource Card}" Padding="21,18" Margin="0,14,0,0">
+            <Border Style="{StaticResource Card}" Padding="21,20" Margin="0,14,0,0">
                 <Grid>
-                    <Grid.ColumnDefinitions><ColumnDefinition Width="0.78*"/><ColumnDefinition Width="1.22*"/></Grid.ColumnDefinitions>
-                    <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="0.84*"/><ColumnDefinition Width="1.16*"/></Grid.ColumnDefinitions>
+                    <StackPanel VerticalAlignment="Center" Margin="0,0,18,0">
                         <TextBlock Text="{loc:T Today_Effective}" Style="{StaticResource H2}" ToolTip="{loc:T Today_Explain}"/>
-                        <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left" Margin="0,2">
-                            <TextBlock Text="{Binding Headline}" FontSize="37" FontWeight="SemiBold" Foreground="{DynamicResource Accent}"/>
+                        <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left" Margin="0,6,0,0">
+                            <TextBlock ToolTip="{loc:T Today_TotalHint}" FontSize="18" Foreground="{DynamicResource TextDim}"
+                                       TextOptions.TextFormattingMode="Ideal">
+                                <Run Text="{Binding Headline, Mode=OneWay}" FontFamily="{StaticResource DurationFont}"
+                                     FontSize="40" FontWeight="SemiBold" Foreground="{DynamicResource Accent}"/>
+                                <Run Text=" / " Foreground="{DynamicResource StateIdle}"/>
+                                <Run Text="{Binding TotalText, Mode=OneWay}"/>
+                            </TextBlock>
                         </Viewbox>
-                        <TextBlock Text="{loc:T Today_Formula}" Style="{StaticResource Caption}" TextWrapping="Wrap"/>
                     </StackPanel>
                     <Border Grid.Column="1" BorderBrush="{DynamicResource Border}" BorderThickness="1,0,0,0" Padding="20,0,0,0">
-                        <StackPanel>
+                        <StackPanel VerticalAlignment="Center">
                             <DockPanel>
                                 <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
                                     <TextBlock Style="{StaticResource Caption}" Text="{loc:T Today_Share}" VerticalAlignment="Center" Margin="0,0,7,0"/>
@@ -60,20 +125,19 @@
                                 </StackPanel>
                                 <TextBlock Style="{StaticResource H2}" Text="{loc:T Today_Distribution}"/>
                             </DockPanel>
-                            <controls:ProportionBar Height="9" Margin="0,11,0,7" Track="{DynamicResource TrackBg}" Slices="{Binding Slices}"/>
-                            <ItemsControl ItemsSource="{Binding Chips}" Margin="0,0,-12,0">
+                            <controls:ProportionBar Height="9" Margin="0,12,0,5" Track="{DynamicResource TrackBg}" Slices="{Binding Slices}"/>
+                            <ItemsControl ItemsSource="{Binding Chips}" Margin="0,0,-14,0">
                                 <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="2"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <DockPanel Margin="0,5,15,0">
+                                        <DockPanel Margin="0,8,14,0">
                                             <Ellipse Width="8" Height="8" Fill="{Binding Fill}" Margin="0,0,6,0"/>
-                                            <TextBlock Text="{Binding Label}" Style="{StaticResource Caption}" VerticalAlignment="Center"/>
-                                            <TextBlock Text="{Binding Value}" FontWeight="SemiBold" FontSize="12" HorizontalAlignment="Right"/>
+                                            <TextBlock DockPanel.Dock="Right" Text="{Binding Value}" FontWeight="SemiBold" FontSize="13"/>
+                                            <TextBlock Text="{Binding Label}" Style="{StaticResource Caption}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                                         </DockPanel>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
-                            <TextBlock Text="{Binding Secondary}" TextWrapping="Wrap" Style="{StaticResource Caption}" Margin="0,10,0,0"/>
                         </StackPanel>
                     </Border>
                 </Grid>
@@ -116,8 +180,17 @@
                         </StackPanel>
                         <TextBlock Text="{loc:T Today_Timeline}" Style="{StaticResource H2}" VerticalAlignment="Center"/>
                     </DockPanel>
-                    <controls:TimelineControl x:Name="Timeline" Height="106" Margin="0,11,0,8" Segments="{Binding Segments}" WindowStart="{Binding WindowStart}" WindowEnd="{Binding WindowEnd}" SegmentSelected="OnSegmentSelected" ToolTip="{loc:T Today_TimelineHint}"/>
+                    <controls:TimelineControl x:Name="Timeline" Height="146" Margin="0,12,0,11" Segments="{Binding Segments}" WindowStart="{Binding WindowStart}" WindowEnd="{Binding WindowEnd}" SegmentSelected="OnSegmentSelected" ToolTip="{loc:T Today_TimelineHint}"/>
                     <DockPanel>
+                        <DockPanel.Style>
+                            <Style TargetType="DockPanel">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding DetailHeadline}" Value="">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </DockPanel.Style>
                         <Button Content="{loc:T Latest}" DockPanel.Dock="Right" Command="{Binding LatestCommand}" Padding="8,4">
                             <Button.Style><Style TargetType="Button" BasedOn="{StaticResource GhostButton}">
                                 <Style.Triggers>
@@ -127,12 +200,81 @@
                         </Button>
                         <WrapPanel VerticalAlignment="Center">
                             <TextBlock Text="{Binding DetailHeadline}" FontWeight="SemiBold" Margin="0,0,12,0"/>
-                            <TextBlock Text="{Binding Reason}" Style="{StaticResource Caption}" Foreground="{DynamicResource Accent}" VerticalAlignment="Center"/>
+                            <TextBlock Text="{Binding Reason}" Style="{StaticResource Caption}" Foreground="{DynamicResource Accent}" VerticalAlignment="Center" TextWrapping="Wrap"/>
                         </WrapPanel>
                     </DockPanel>
-                    <TextBlock Text="{Binding DetailBody}" Style="{StaticResource Caption}" TextWrapping="Wrap"/>
+                    <TextBlock Text="{Binding DetailBody}" Style="{StaticResource Caption}" TextWrapping="Wrap" LineHeight="20" Margin="0,4,0,0"/>
                 </StackPanel>
             </Border>
+            <Grid Margin="0,14,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition/>
+                    <ColumnDefinition Width="14"/>
+                    <ColumnDefinition/>
+                </Grid.ColumnDefinitions>
+                <Button x:Name="FocusAppsCard" Style="{StaticResource OverviewCard}"
+                        AutomationProperties.Name="{loc:T Today_OpenReport}"
+                        Command="{Binding DataContext.ShowTodayReportCommand, RelativeSource={RelativeSource AncestorType=Window}}">
+                    <DockPanel>
+                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+                            <Path DockPanel.Dock="Right" Style="{StaticResource Arrow}"/>
+                            <TextBlock DockPanel.Dock="Right" Text="{loc:T Today_OpenReport}" Style="{StaticResource CardLink}"/>
+                            <Path Stroke="{DynamicResource Accent}" StrokeThickness="1.5" StrokeLineJoin="Round"
+                                  Data="M1,1 H7 V7 H1 Z M11,1 H17 V7 H11 Z M1,11 H7 V17 H1 Z M11,11 H17 V17 H11 Z"
+                                  VerticalAlignment="Center" Margin="0,0,9,0"/>
+                            <TextBlock Text="{loc:T Today_FocusApps}" Style="{StaticResource H2}"/>
+                        </DockPanel>
+                        <ItemsControl Style="{StaticResource OverviewList}" Tag="{loc:T Today_NoFocusApps}" ItemsSource="{Binding FocusApps}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Height="34">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="1.1*"/>
+                                            <ColumnDefinition Width="1.5*"/>
+                                            <ColumnDefinition Width="94"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="{Binding Name}" ToolTip="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                        <controls:ProportionBar Grid.Column="1" Height="6" Margin="10,0,0,0" VerticalAlignment="Center"
+                                                                Track="{DynamicResource TrackBg}" Slices="{Binding Bar}"/>
+                                        <TextBlock Grid.Column="2" Text="{Binding Duration}" FontSize="13" FontWeight="SemiBold"
+                                                   VerticalAlignment="Center" HorizontalAlignment="Right"/>
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </DockPanel>
+                </Button>
+                <Button x:Name="TodayPlansCard" Grid.Column="2" Style="{StaticResource OverviewCard}"
+                        AutomationProperties.Name="{loc:T Today_OpenCalendar}"
+                        Command="{Binding DataContext.ShowTodayPlansCommand, RelativeSource={RelativeSource AncestorType=Window}}">
+                    <DockPanel>
+                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+                            <Path DockPanel.Dock="Right" Style="{StaticResource Arrow}"/>
+                            <TextBlock DockPanel.Dock="Right" Text="{loc:T Today_OpenCalendar}" Style="{StaticResource CardLink}"/>
+                            <Path Stroke="{DynamicResource Accent}" StrokeThickness="1.5" StrokeLineJoin="Round"
+                                  Data="M1,3 H17 V17 H1 Z M1,7 H17 M5,0 V5 M13,0 V5 M5,11 H7 M9,11 H11 M5,14 H7"
+                                  VerticalAlignment="Center" Margin="0,0,9,0"/>
+                            <TextBlock Text="{loc:T Today_Plans}" Style="{StaticResource H2}"/>
+                        </DockPanel>
+                        <ItemsControl Style="{StaticResource OverviewList}" Tag="{loc:T Today_NoPlans}"
+                                      ItemsSource="{Binding DataContext.Calendar.TodayPlans, RelativeSource={RelativeSource AncestorType=Window}}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <DockPanel Height="34">
+                                        <TextBlock Text="{Binding TimeRange}" Style="{StaticResource Caption}" VerticalAlignment="Center" Width="96"/>
+                                        <Border Width="3" Height="14" Background="{DynamicResource StateSilent}" CornerRadius="1.5" Margin="0,0,10,0"/>
+                                        <Border DockPanel.Dock="Right" Background="{DynamicResource AccentSoft}" CornerRadius="7" Padding="7,3"
+                                                Margin="8,0,0,0" VerticalAlignment="Center" Visibility="{Binding IsCurrent, Converter={StaticResource BoolToVis}}">
+                                            <TextBlock Text="{loc:T Intent_Running}" FontSize="12" Foreground="{DynamicResource Accent}"/>
+                                        </Border>
+                                        <TextBlock Text="{Binding Title}" ToolTip="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </DockPanel>
+                </Button>
+            </Grid>
         </StackPanel>
     </ScrollViewer>
 </UserControl>

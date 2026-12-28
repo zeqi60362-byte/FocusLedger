@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+using System.Globalization;
 using System.Windows;
 using System.Windows.Media;
 
@@ -44,12 +44,6 @@ public sealed class SankeyChart : FrameworkElement
             DrawCentered(dc, "—", width, height);
             return;
         }
-
-        double dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
-        var typeface = new Typeface(new FontFamily("Noto Sans SC, Microsoft YaHei UI, Segoe UI"), FontStyles.Normal,
-            FontWeights.Normal, FontStretches.Normal);
-        var labelBrush = Res("Text", Colors.Black);
-        var dimBrush = Res("TextDim", Colors.Gray);
 
         double x0 = LeftLabel;
         double x1 = Math.Max(x0 + 40, width - RightLabel);
@@ -191,8 +185,7 @@ public sealed class SankeyChart : FrameworkElement
 
     private void DrawCentered(DrawingContext dc, string message, double width, double height)
     {
-        var typeface = new Typeface(new FontFamily("Noto Sans SC, Microsoft YaHei UI, Segoe UI"), FontStyles.Normal,
-            FontWeights.Normal, FontStretches.Normal);
+        var typeface = new Typeface((FontFamily)FindResource("UiFont"), FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
         var text = new FormattedText(message, CultureInfo.CurrentCulture, FlowDirection.LeftToRight,
             typeface, 12, Res("TextDim", Colors.Gray), VisualTreeHelper.GetDpi(this).PixelsPerDip);
         dc.DrawText(text, new Point((width - text.Width) / 2, (height - text.Height) / 2));

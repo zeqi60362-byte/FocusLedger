@@ -159,7 +159,7 @@ public sealed class TimelineControl : FrameworkElement
         var tickBrush = Res("TimelineGrid", Color.FromArgb(0x28, 0xFF, 0xFF, 0xFF));
         var pen = new Pen(tickBrush, 1);
         var labelBrush = Res("TimelineLabel", Color.FromRgb(0x7A, 0x7A, 0x84));
-        var typeface = new Typeface(new FontFamily("Noto Sans SC, Microsoft YaHei UI, Segoe UI"), FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
+        var typeface = new Typeface((FontFamily)FindResource("UiFont"), FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
         double dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
 
         var cursor = new DateTime(localStart.Year, localStart.Month, localStart.Day, localStart.Hour, 0, 0);
@@ -179,8 +179,9 @@ public sealed class TimelineControl : FrameworkElement
 
                 var text = new FormattedText(
                     label, CultureInfo.CurrentCulture, FlowDirection.LeftToRight,
-                    typeface, 10.5, labelBrush, dpi);
-                dc.DrawText(text, new Point(x - text.Width / 2, topPad + plotHeight + 6));
+                    typeface, 12, labelBrush, dpi);
+                double labelX = Math.Clamp(x - text.Width / 2, 4, Math.Max(4, ActualWidth - text.Width - 4));
+                dc.DrawText(text, new Point(labelX, topPad + plotHeight + 4));
             }
 
             cursor = cursor.AddMinutes(stepMinutes);
@@ -214,7 +215,7 @@ public sealed class TimelineControl : FrameworkElement
             return;
         }
 
-        var typeface = new Typeface(new FontFamily("Noto Sans SC, Microsoft YaHei UI, Segoe UI"), FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
+        var typeface = new Typeface((FontFamily)FindResource("UiFont"), FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
         double dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
 
         var local = DateTimeOffset.FromUnixTimeMilliseconds(_hover.StartUtcMs).ToLocalTime();
@@ -222,20 +223,25 @@ public sealed class TimelineControl : FrameworkElement
 
         var formatted = new FormattedText(
             text, CultureInfo.CurrentCulture, FlowDirection.LeftToRight,
-            typeface, 11.5, Res("OverlayText", Color.FromRgb(0xD8, 0xD8, 0xDE)), dpi);
+            typeface, 12, Res("OverlayText", Color.FromRgb(0xD8, 0xD8, 0xDE)), dpi)
+        {
+            MaxTextWidth = Math.Max(1, width - 40),
+            MaxLineCount = 1,
+            Trimming = TextTrimming.CharacterEllipsis
+        };
 
         double boxWidth = Math.Min(formatted.Width + 16, width - 20);
         var boxRect = new Rect(12, 6, boxWidth, 22);
         dc.DrawRoundedRectangle(Res("OverlayBg", Color.FromArgb(0xEE, 0x22, 0x22, 0x28)), null, boxRect, 11, 11);
 
         dc.PushClip(new RectangleGeometry(boxRect, 11, 11));
-        dc.DrawText(formatted, new Point(20, 8));
+        dc.DrawText(formatted, new Point(20, boxRect.Y + (boxRect.Height - formatted.Height) / 2));
         dc.Pop();
     }
 
     private void DrawCentered(DrawingContext dc, string message, double width, double height)
     {
-        var typeface = new Typeface(new FontFamily("Noto Sans SC, Microsoft YaHei UI, Segoe UI"), FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
+        var typeface = new Typeface((FontFamily)FindResource("UiFont"), FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
         double dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
         var text = new FormattedText(
             message, CultureInfo.CurrentCulture, FlowDirection.LeftToRight,

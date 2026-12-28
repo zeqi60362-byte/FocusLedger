@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using FocusLedger.App.Localization;
 using FocusLedger.App.Services;
 
@@ -82,7 +83,11 @@ public sealed partial class MainViewModel : ObservableObject
         _today.Showing = Current == _today;
 
         if (value?.ViewModel != _settings) FocusAudio.StopPreview();
-        if (value?.ViewModel == _today) _today.Refresh();
+        if (value?.ViewModel == _today)
+        {
+            _today.Refresh();
+            _calendar.RefreshTodayPlans();
+        }
         if (value?.ViewModel == _settings) _settings.RefreshStorageInfo();
         if (value?.ViewModel is ReportViewModel report)
         {
@@ -91,12 +96,26 @@ public sealed partial class MainViewModel : ObservableObject
     }
 
     public event EventHandler? QuitRequested;
-    [CommunityToolkit.Mvvm.Input.RelayCommand]
+    [RelayCommand]
     private void Quit() => QuitRequested?.Invoke(this, EventArgs.Empty);
 
     public void ShowToday() => Selected = Entries[0];
 
     public void ShowReport() => Selected = Entries[1];
+
+    [RelayCommand]
+    private void ShowTodayReport()
+    {
+        _report.SelectToday();
+        ShowReport();
+    }
+
+    [RelayCommand]
+    private void ShowTodayPlans()
+    {
+        _calendar.GoTodayCommand.Execute(null);
+        Selected = Entries[2];
+    }
 
     /// <summary>规则页排在预期计划之后，索引跟着走。</summary>
     public void ShowRules() => Selected = Entries[3];
@@ -104,9 +123,11 @@ public sealed partial class MainViewModel : ObservableObject
     public void UpdateStatus()
     {
         StatusText = _recording.IsRecording ? Loc.T("Status_Recording") : Loc.T("Status_Paused");
+        if (_today.Showing) _calendar.RefreshTodayPlans();
     }
 
     public TodayViewModel Today => _today;
+    public CalendarViewModel Calendar => _calendar;
     public SettingsViewModel Settings => _settings;
     public void OnRulesChanged()
     {

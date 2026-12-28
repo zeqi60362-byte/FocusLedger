@@ -56,7 +56,7 @@
                                   SelectedValue="{Binding MusicMode, Mode=TwoWay}">
                             <ComboBox.ItemTemplate>
                                 <DataTemplate>
-                                    <TextBlock Text="{Binding Label}" FontSize="12.5" />
+                                    <TextBlock Text="{Binding Label}" FontSize="13" />
                                 </DataTemplate>
                             </ComboBox.ItemTemplate>
                         </ComboBox>
@@ -176,7 +176,7 @@
                         </ListBox.ItemsPanel>
                         <ListBox.ItemTemplate>
                             <DataTemplate>
-                                <TextBlock Text="{Binding StringFormat={}{0} min}" FontSize="12.5"
+                                <TextBlock Text="{Binding StringFormat={}{0} min}" FontSize="13"
                                            Foreground="{Binding RelativeSource={RelativeSource AncestorType=ListBoxItem}, Path=Foreground}" />
                             </DataTemplate>
                         </ListBox.ItemTemplate>
@@ -216,9 +216,9 @@
                         <Run Text="{Binding ActiveLabel, Mode=OneWay}" FontSize="16" FontWeight="SemiBold" />
                         <Run Text="  " />
                         <Run Text="{Binding TrackNumber, Mode=OneWay}" Foreground="{DynamicResource TextDim}" FontSize="12"/>
-                        <Run Text="{Binding ActiveTrack, Mode=OneWay}" Foreground="{DynamicResource TextDim}" FontSize="12.5" />
+                        <Run Text="{Binding ActiveTrack, Mode=OneWay}" Foreground="{DynamicResource TextDim}" FontSize="13" />
                     </TextBlock>
-                    <TextBlock Grid.Column="2" Text="{Binding Remaining}" FontSize="17" FontWeight="SemiBold"
+                    <TextBlock Grid.Column="2" Text="{Binding Remaining}" FontSize="19" FontWeight="SemiBold"
                                VerticalAlignment="Center" Margin="12,0" Foreground="{DynamicResource Accent}" />
                     <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
                         <Button Content="{loc:T Intent_End}" Style="{StaticResource GhostButton}" Padding="12,4" Command="{Binding FinishCommand}" />
@@ -229,11 +229,11 @@
                 <Grid Margin="0,11,0,13">
                     <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
                     <StackPanel Margin="0,0,12,0">
-                        <TextBlock Text="{Binding TimeProgressText}" Style="{StaticResource Caption}" FontSize="12.5" Margin="0,0,0,6" />
+                        <TextBlock Text="{Binding TimeProgressText}" Style="{StaticResource Caption}" FontSize="13" Margin="0,0,0,6" />
                         <controls:ProportionBar Height="6" Track="{DynamicResource TrackBg}" Slices="{Binding TimeSlices}" />
                     </StackPanel>
                     <StackPanel Grid.Column="1" Margin="12,0,0,0">
-                        <TextBlock Text="{Binding AdherenceText}" Style="{StaticResource Caption}" FontSize="12.5" Margin="0,0,0,6" />
+                        <TextBlock Text="{Binding AdherenceText}" Style="{StaticResource Caption}" FontSize="13" Margin="0,0,0,6" />
                         <controls:ProportionBar Height="6" Track="{DynamicResource TrackBg}" Slices="{Binding ProgressSlices}" />
                     </StackPanel>
                 </Grid>

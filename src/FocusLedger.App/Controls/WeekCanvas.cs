@@ -18,8 +18,8 @@ public sealed class WeekCanvas : FrameworkElement
     public const int DayStart = 7 * 60;
     public const int DayEnd = 23 * 60;
 
-    private const double GutterWidth = 46;
-    private const double HeaderHeight = 22;
+    private const double GutterWidth = 50;
+    private const double HeaderHeight = 26;
     private const double BottomPad = 10;
     private const int SnapMinutes = 5;
 
@@ -111,6 +111,8 @@ public sealed class WeekCanvas : FrameworkElement
         base.OnMouseMove(e);
         if (_anchor is null)
         {
+            // 短时段和窄列可能只容得下部分标题，悬停仍可读到全文。
+            ToolTip = HitTest(e.GetPosition(this))?.Title;
             return;
         }
 
@@ -197,8 +199,8 @@ public sealed class WeekCanvas : FrameworkElement
         }
 
         double dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
-        var typeface = new Typeface(new FontFamily("Noto Sans SC, Microsoft YaHei UI, Segoe UI"), FontStyles.Normal,
-            FontWeights.Normal, FontStretches.Normal);
+        var typeface = new Typeface((FontFamily)FindResource("UiFont"), FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
+        var emphasis = new Typeface(typeface.FontFamily, FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal);
 
         // 先铺一层全透明矩形。
         // FrameworkElement 只在「画过像素」的地方可命中：不铺这一层的话，
@@ -237,7 +239,7 @@ public sealed class WeekCanvas : FrameworkElement
                 new Point(GutterWidth, y), new Point(width, y));
 
             var text = new FormattedText($"{minute / 60:00}:00", CultureInfo.CurrentCulture,
-                FlowDirection.LeftToRight, typeface, 10, labelBrush, dpi);
+                FlowDirection.LeftToRight, typeface, 12, labelBrush, dpi);
 
             // 首尾两格的文字要往里收，不然会被画布边缘切掉
             double labelY = Math.Clamp(y - text.Height / 2, HeaderHeight - 4, height - text.Height);
@@ -256,10 +258,8 @@ public sealed class WeekCanvas : FrameworkElement
         for (int i = 0; i < 7; i++)
         {
             bool isToday = i == TodayIndex;
-            var tf = new Typeface(new FontFamily("Noto Sans SC, Microsoft YaHei UI, Segoe UI"), FontStyles.Normal,
-                isToday ? FontWeights.SemiBold : FontWeights.Normal, FontStretches.Normal);
             var text = new FormattedText(names[i], CultureInfo.CurrentCulture, FlowDirection.LeftToRight,
-                tf, 11.5, isToday ? accent : labelBrush, dpi);
+                isToday ? emphasis : typeface, 13, isToday ? accent : labelBrush, dpi);
 
             double x = GutterWidth + ColumnWidth * i + ColumnWidth / 2;
             dc.DrawText(text, new Point(x - text.Width / 2, HeaderHeight - text.Height - 4));
@@ -297,12 +297,10 @@ public sealed class WeekCanvas : FrameworkElement
                 }
 
                 double textWidth = Math.Max(10, rect.Width - 6);
-                var titleTypeface = new Typeface(typeface.FontFamily, FontStyles.Normal,
-                    FontWeights.Bold, FontStretches.Normal);
-
+                double titleSize = Math.Clamp(rect.Height - 1, 10, 13);
                 FormattedText MakeLine(string text, bool isTitle) =>
                     new(text, CultureInfo.CurrentCulture, FlowDirection.LeftToRight,
-                        isTitle ? titleTypeface : typeface, isTitle ? 12 : 10.5, textBrush, dpi)
+                        isTitle ? emphasis : typeface, isTitle ? titleSize : 12, textBrush, dpi)
                     {
                         MaxTextWidth = textWidth,
                         MaxLineCount = 1,
@@ -318,7 +316,7 @@ public sealed class WeekCanvas : FrameworkElement
                     var formatted = MakeLine(text, isTitle);
                     double step = formatted.Height + 1;
 
-                    if (drawn.Count > 0 && total + step > rect.Height - 6)
+                    if (drawn.Count > 0 && total + step > rect.Height - 3)
                     {
                         break;
                     }
@@ -328,13 +326,14 @@ public sealed class WeekCanvas : FrameworkElement
                 }
 
                 // 整组文字在块内垂直居中
-                double startY = rect.Y + Math.Max(2, (rect.Height - total) / 2);
-
+                double startY = rect.Y + (rect.Height - total) / 2;
+                dc.PushClip(new RectangleGeometry(rect));
                 foreach (var (text, lineStep) in drawn)
                 {
                     dc.DrawText(text, new Point(rect.X + 3, startY));
                     startY += lineStep;
                 }
+                dc.Pop();
             }
         }
 
@@ -353,7 +352,7 @@ public sealed class WeekCanvas : FrameworkElement
             int start = Math.Min(anchor, cursor);
             int end = Math.Max(anchor, cursor);
             var hint = new FormattedText($"{start / 60:00}:{start % 60:00} – {end / 60:00}:{end % 60:00}",
-                CultureInfo.CurrentCulture, FlowDirection.LeftToRight, typeface, 10.5, textBrush, dpi);
+                CultureInfo.CurrentCulture, FlowDirection.LeftToRight, typeface, 12, textBrush, dpi);
 
             hint.MaxTextWidth = Math.Max(60, GutterWidth + ColumnWidth);
             double hintX = Math.Clamp(x + ColumnWidth + 4, GutterWidth, Math.Max(GutterWidth, width - hint.Width - 4));

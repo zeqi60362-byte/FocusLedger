@@ -162,8 +162,16 @@ public sealed partial class ReportViewModel : ObservableObject
     [RelayCommand]
     private void Today()
     {
-        _date = DateOnly.FromDateTime(DateTime.Now);
+        SelectToday();
         Load();
+    }
+
+    // 从今日卡片进入时由导航统一加载，避免同一份报告重复计算。
+    internal void SelectToday()
+    {
+        _date = DateOnly.FromDateTime(DateTime.Now);
+        StatsPage = 0;
+        OnPropertyChanged(nameof(CanGoNewer));
     }
 
     [RelayCommand]

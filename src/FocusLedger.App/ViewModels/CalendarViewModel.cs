@@ -115,12 +115,21 @@ public sealed partial class RepeatWeekOption : ObservableObject
     private bool isActive;
 }
 
+public sealed record TodayPlanRow(string TimeRange, string Title, bool IsCurrent);
+
 public sealed partial class CalendarViewModel : ObservableObject
 {
     private readonly FocusLedgerStore _store;
+    private readonly TimeProvider _clock;
     private Dictionary<string, string> _holidays;
     private string _holidayRegion;
     private readonly Dictionary<long, FocusLedgerStore.PlanRow> _planDetails = new();
+    private DateOnly? _cachedPlanDate;
+    private IReadOnlyList<FocusLedgerStore.PlanRow> _todayRows = [];
+    private int _lastPlanMinute;
+
+    [ObservableProperty]
+    private IReadOnlyList<TodayPlanRow> todayPlans = [];
 
     [ObservableProperty]
     private string monthTitle = string.Empty;
@@ -135,8 +144,8 @@ public sealed partial class CalendarViewModel : ObservableObject
     [ObservableProperty]
     private string statusText = string.Empty;
 
-    private DateOnly _month = new(DateOnly.FromDateTime(DateTime.Now).Year, DateOnly.FromDateTime(DateTime.Now).Month, 1);
-    private DateOnly _selected = DateOnly.FromDateTime(DateTime.Now);
+    private DateOnly _month;
+    private DateOnly _selected;
 
     public ObservableCollection<CalendarDay> Days { get; } = new();
 
@@ -211,9 +220,12 @@ public sealed partial class CalendarViewModel : ObservableObject
     [ObservableProperty]
     private int todayIndex = -1;
 
-    public CalendarViewModel(FocusLedgerStore store, string? holidayRegion = null)
+    public CalendarViewModel(FocusLedgerStore store, string? holidayRegion = null, TimeProvider? clock = null)
     {
         _store = store;
+        _clock = clock ?? TimeProvider.System;
+        _selected = DateOnly.FromDateTime(_clock.GetLocalNow().DateTime);
+        _month = new DateOnly(_selected.Year, _selected.Month, 1);
         _holidayRegion = string.IsNullOrWhiteSpace(holidayRegion)
             ? Holidays.DefaultRegion
             : holidayRegion.Trim().ToUpperInvariant();
@@ -321,7 +333,7 @@ public sealed partial class CalendarViewModel : ObservableObject
     [RelayCommand]
     private void GoToday()
     {
-        var today = DateOnly.FromDateTime(DateTime.Now);
+        var today = DateOnly.FromDateTime(_clock.GetLocalNow().DateTime);
         _month = new DateOnly(today.Year, today.Month, 1);
         _selected = today;
         Reload();
@@ -355,7 +367,7 @@ public sealed partial class CalendarViewModel : ObservableObject
 
         RebuildWeekdays(english);
 
-        var today = DateOnly.FromDateTime(DateTime.Now);
+        var today = DateOnly.FromDateTime(_clock.GetLocalNow().DateTime);
         int offset = ((int)_month.DayOfWeek + 6) % 7;   // 周一为一周之始
         var start = _month.AddDays(-offset);
 
@@ -409,7 +421,8 @@ public sealed partial class CalendarViewModel : ObservableObject
         int offset = ((int)_selected.DayOfWeek + 6) % 7;
         _weekStart = _selected.AddDays(-offset);
 
-        var today = DateOnly.FromDateTime(DateTime.Now);
+        var now = _clock.GetLocalNow().DateTime;
+        var today = DateOnly.FromDateTime(now);
         TodayIndex = today >= _weekStart && today <= _weekStart.AddDays(6)
             ? today.DayNumber - _weekStart.DayNumber
             : -1;
@@ -435,7 +448,42 @@ public sealed partial class CalendarViewModel : ObservableObject
                 plan.title ?? string.Empty, plan.location ?? string.Empty, plan.url ?? string.Empty));
         }
 
-        PlanCountText = Loc.T("Plan_Count", _store.LoadPlans(_selected).Count);
+        PlanCountText = Loc.T("Plan_Count", WeekBlocks.Count(block => block.DayIndex == offset));
+
+        // 保存、删除和周期计划都会重载日历。即使选中了其他周，也要同步今天的计划。
+        _cachedPlanDate = null;
+        RefreshTodayPlans(now);
+    }
+
+    public void RefreshTodayPlans() => RefreshTodayPlans(_clock.GetLocalNow().DateTime);
+
+    public void RefreshTodayPlans(DateTime localNow)
+    {
+        var date = DateOnly.FromDateTime(localNow);
+        int minute = localNow.Hour * 60 + localNow.Minute;
+        if (_cachedPlanDate != date)
+        {
+            _todayRows = _store.LoadPlans(date);
+            _cachedPlanDate = date;
+        }
+        else if (_lastPlanMinute == minute)
+        {
+            return;
+        }
+
+        _lastPlanMinute = minute;
+        // LoadPlans 按开始时间排序。先取尚未结束的计划，空位用最近结束的计划补齐。
+        var rows = _todayRows.Where(p => p.end_min > minute)
+            .Concat(_todayRows.Reverse().Where(p => p.end_min <= minute))
+            .Take(3)
+            .OrderBy(p => p.start_min)
+            .Select(p => new TodayPlanRow(FormatTimeRange(p.start_min, p.end_min),
+                p.title ?? string.Empty, p.start_min <= minute && minute < p.end_min))
+            .ToArray();
+        if (!TodayPlans.SequenceEqual(rows))
+        {
+            TodayPlans = rows;
+        }
     }
 
     /// <summary>周视图里拖出一段时间 → 打开新建计划窗。</summary>
@@ -487,8 +535,11 @@ public sealed partial class CalendarViewModel : ObservableObject
     private string WeekdayName(int dayIndex, int start, int end)
     {
         string[] names = { "周一", "周二", "周三", "周四", "周五", "周六", "周日" };
-        return $"{names[Math.Clamp(dayIndex, 0, 6)]} {start / 60:00}:{start % 60:00} – {end / 60:00}:{end % 60:00}";
+        return $"{names[Math.Clamp(dayIndex, 0, 6)]} {FormatTimeRange(start, end)}";
     }
+
+    private static string FormatTimeRange(int start, int end) =>
+        $"{start / 60:00}:{start % 60:00} – {end / 60:00}:{end % 60:00}";
 
     partial void OnEditorTitleChanged(string value) => UpdatePresetHighlight();
 
